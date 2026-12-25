@@ -7,6 +7,8 @@ import app.nearlythere.engine.*
 import com.google.firebase.database.ServerValue
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.SecureRandom
@@ -71,6 +73,7 @@ class Session(private val app: NearlyThere) {
      * sharing that was cut off halfway counted as switched off.
      */
     private suspend fun <T> firm(work: suspend () -> T): T = scope.async { work() }.await()
+    private val making = Mutex()
 
     // --- begin ---
 
@@ -82,7 +85,7 @@ class Session(private val app: NearlyThere) {
         if (start != null) put("start", mapOf("lat" to start.spot.lat, "lon" to start.spot.lon, "rough" to start.rough))
     }
 
-    suspend fun create(mode: Mode, start: Start, wanted: Set<Category>, inMinutes: Int?) = firm { offlineIfFailed {
+    suspend fun create(mode: Mode, start: Start, wanted: Set<Category>, inMinutes: Int?): Unit = firm { making.withLock { if (id == null) offlineIfFailed {
         val uid = cloud.person(); cloud.connect()
         val m = newId()
         cloud.put("meetups/$m" to buildMap<String, Any> {
@@ -97,7 +100,7 @@ class Session(private val app: NearlyThere) {
             break
         } catch (e: Denied) { if (attempt == 4) throw Trouble(Trouble.Kind.FAILED) }
         begin(m, c, uid, true)
-    } }
+    } } }
 
     /** Returns true when this is the person's own invite. Then their meetup is simply opened again. */
     suspend fun join(c: String): Boolean = firm { offlineIfFailed {

@@ -14,6 +14,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.nearlythere.*
 import app.nearlythere.R
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 enum class Room { HOME, CREATE, JOIN, MEETUP, SETTINGS, PRIVACY }
@@ -47,6 +49,10 @@ private fun Rooms(nt: NearlyThere, name: String) {
             is Session.State.None, is Session.State.Over -> { nt.session.dismiss(); code = i; room = Room.JOIN }
             else -> { room = Room.MEETUP; if (nt.session.code != i) say(first) else if ((s as? Session.State.Open)?.host == true) say(own) }
         }
+    }
+    // Someone who turns the phone while the invite is being made gets a new form, and nobody is left to tell it that the meetup is there.
+    LaunchedEffect(Unit) {
+        nt.session.state.collectLatest { s -> if ((s is Session.State.Opening || s is Session.State.Open) && (room == Room.CREATE || room == Room.JOIN)) { delay(600); if (room == Room.CREATE || room == Room.JOIN) room = Room.MEETUP } }
     }
     fun back() { room = if (room == Room.PRIVACY) Room.SETTINGS else Room.HOME }
     BackHandler(room != Room.HOME) { back() }

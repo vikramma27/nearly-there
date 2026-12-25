@@ -103,10 +103,22 @@ class Cloud(private val c: Context) {
     /** Only a phone with an open meetup holds one of the 100 free connections. */
     fun online() = db.goOnline()
     fun offline() = db.goOffline()
+    /**
+     * Firebase hangs up by itself after a minute without work, and neither [online] nor waiting for the line counts as work. Whoever needed longer
+     * than that for the form never got a line again. So this asks for something real, a code that nobody can have, for as long as it waits.
+     */
     suspend fun connect() {
         online()
-        limit { watch(".info/connected").first { it == true } }
-        (limit { watch(".info/serverTimeOffset").first { it is Number } } as Number).let { clock.set(it.toLong()) }
+        val work = db.getReference("codes/-")
+        val l = object : ValueEventListener {
+            override fun onDataChange(s: DataSnapshot) {}
+            override fun onCancelled(e: DatabaseError) {}
+        }
+        work.addValueEventListener(l)
+        try {
+            limit { watch(".info/connected").first { it == true } }
+            (limit { watch(".info/serverTimeOffset").first { it is Number } } as Number).let { clock.set(it.toLong()) }
+        } finally { work.removeEventListener(l) }
     }
 
     fun watch(path: String): Flow<Any?> = callbackFlow {

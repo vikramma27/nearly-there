@@ -11,6 +11,7 @@ from friend import Denied, Friend
 from phone import APP, Phone
 
 CENTRAL = (13.0827, 80.2757)
+MAPS = "com.google.android.apps.maps"
 T_NAGAR = (13.0418, 80.2341)
 TAMBARAM = (12.9249, 80.1275)
 MADURAI = (9.9252, 78.1198)
@@ -69,6 +70,7 @@ def together(f, night=False):
 
 
 def host():
+    began = time.time()
     p.at = CENTRAL
     p.start_as("Meena")
     p.see("Hello, Meena")
@@ -79,6 +81,7 @@ def host():
     p.see("Starting point set")
     p.picture("2-create")
     p.tap("Café")
+    time.sleep(max(0, began + 75 - time.time()))  # Firebase hangs up after a minute without work
     p.tap("Make the invite")
     n = p.see(re.compile(r"^[2-9A-Z]{4} [2-9A-Z]{4}$"), 40)
     code = n.get("text").replace(" ", "")
@@ -237,8 +240,16 @@ def guest():
     ok("settled by a second like, and opened again")
     f.like({"id": a, **mine[a]})
     p.see("It's settled")
-    p.tap("Show me the way")
     v = f.meetup()["venue"]
+    if MAPS in p.sh("pm list packages -e"):
+        p.tap("Show me the way")
+        wait("the maps app in front", lambda: MAPS in p.sh("dumpsys activity activities | grep -E 'ResumedActivity'"))
+        print("    handed over:", p.sh("dumpsys activity activities | grep -m1 -oE 'dat=(google.navigation|geo):[^ ]*'").strip())
+        p.picture("4-maps")
+        ok("the way is handed over to the maps app")
+        p.sh("pm disable-user --user 0 " + MAPS)
+        p.see("It's settled")
+    p.tap("Show me the way")
     p.see("%.6f,%.6f" % (v["lat"], v["lon"]))
     p.picture("4-no-maps")
     ok("no maps app: the exact spot of the database is shown to copy, to 6 decimals")
