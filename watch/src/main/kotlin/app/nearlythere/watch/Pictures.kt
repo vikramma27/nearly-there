@@ -91,7 +91,11 @@ private fun DrawScope.ribbon(eye: Eye, a: Glance.Ahead, wide: Float, ink: Color,
         val below = z < ground - 1.5f
         val c = if (asleep) (if (left == null) Color.DarkGray else ink) else lerp(Color(0xFF14113A), ink, far).copy(alpha = if (below) .5f else 1f)
         if (below) quad(lx[i], ly[i], ground, lx[i + 1], ly[i + 1], ground, rx[i + 1], ry[i + 1], ground, rx[i], ry[i], ground, c.copy(alpha = if (i % 2 == 0) .55f else .2f))
-        else quad(lx[i], ly[i], z, lx[i + 1], ly[i + 1], w, rx[i + 1], ry[i + 1], w, rx[i], ry[i], z, c)
+        else {
+            // Each piece reaches a little under the one behind it. Otherwise a fine line shows at every joint.
+            val dx = a.x[i + 1] - a.x[i]; val dy = a.y[i + 1] - a.y[i]; val l = hypot(dx, dy).coerceAtLeast(.01f) / .5f; val ex = dx / l; val ey = dy / l
+            quad(lx[i], ly[i], z, lx[i + 1] + ex, ly[i + 1] + ey, w, rx[i + 1] + ex, ry[i + 1] + ey, w, rx[i], ry[i], z, c)
+        }
     }
     // Small arrows on the way, fixed to the road, so that they come towards the person.
     if (left != null && !asleep) for (k in 0..9) {
