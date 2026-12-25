@@ -1,0 +1,21 @@
+# The owner's original notes and anything secret stay on this computer
+*.pdf
+private/
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+*service-account*.json
+.claude/
+
+# The public site has its own repo
+site/
+
+.gradle/
+build/
+local.properties
+.kotlin/
+.idea/
+__pycache__/
+node_modules/
+*.log
