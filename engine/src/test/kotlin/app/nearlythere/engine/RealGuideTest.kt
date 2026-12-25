@@ -23,7 +23,7 @@ class RealGuideTest {
 
     /** forks.tsv was made from the raw map by a program that shares nothing with the app. At every fork both ways are driven, and the sign must say the right thing. */
     @Test fun `real flyover forks get the right sentence`() {
-        var all = 0; var right = 0; var opposite = 0; var unknown = 0; var later = 0; val wrong = ArrayList<String>()
+        var all = 0; var right = 0; var opposite = 0; var unknown = 0; var later = 0; val wrong = ArrayList<String>(); val skipped = ArrayList<String>()
         val rows = File("src/test/resources/forks.tsv").readLines().filter { !it.startsWith("#") }.map { it.split('\t') }
         for ((city, list) in rows.groupBy { it[0] }) {
             val t = System.nanoTime(); val net = cities.getValue(city).let { net(it.first, it.second) }; println("NOTE $city: ${net.roads} roads opened in ${(System.nanoTime() - t) / 1_000_000} ms")
@@ -40,12 +40,12 @@ class RealGuideTest {
                 // The two roads of the fork from left to right, as in the raw map. One that the app does not have cannot be asked about.
                 fun angle(h: Int): Float { val t = net.track(net.ahead(h, 80f, Mode.CAR, back)).at(60f); return turn(back, bearing(t.x - net.px[net.end(into)], t.y - net.py[net.end(into)])) }
                 val roads = net.leaving(net.end(into)).filter { it != into xor 1 && net.usable(it, Mode.CAR) && abs(angle(it)) < 60 }.sortedBy(::angle)
-                if (roads.size != 2) { unknown++; continue }
+                if (roads.size != 2) { unknown++; skipped += "$city ${r[1]},${r[2]} from ${r[3]} ${r.drop(4)}: roads at ${net.leaving(net.end(into)).filter { it != into xor 1 && net.usable(it, Mode.CAR) }.map { angle(it).toInt() }}"; continue }
                 val pairs = listOf(a, b).sortedBy { it.turn }.zip(roads).let { p -> val q = listOf(p[0].first to p[1].second, p[1].first to p[0].second); listOf(p, q).map { l -> l.map { (c, h) -> c to along(net, h, c.up, c.down, back) } }.firstOrNull { l -> l.all { it.second != null } } }
-                if (pairs == null) { unknown++; continue }
+                if (pairs == null) { unknown++; skipped += "$city ${r[1]},${r[2]} from ${r[3]} ${r.drop(4)}: no such way"; continue }
                 // A lay-by leaves the road and comes back to it before the flyover begins. The real fork comes later and has its own line in the file.
                 val ways = pairs.map { it.second!! }; val before = ways.map { w -> w.takeWhile { net.level(it) == 0 } }
-                if (before[0].any { it in before[1] }) { later++; continue }
+                if (before[0].map(net::end).any { it in before[1].map(net::end) }) { later++; continue }
                 for ((mine, other) in listOf(a to b, b to a)) {
                     val halves = listOf(into) + pairs.first { it.first === mine }.second!!; val w = Way(net, Mode.CAR, halves, 0f, net.length(halves.last()), spot)
                     val from = w.signs.indexOfFirst { abs(it.at - net.length(into)) < 2 && it.kind != Sign.Kind.ARRIVE }; val here = w.signs.getOrNull(from)
@@ -58,7 +58,7 @@ class RealGuideTest {
             }
             println("NOTE $city: $good of $asked right"); all += asked; right += good
         }
-        println("NOTE all: $right of $all right, $opposite say the opposite, $unknown forks are not in the app's roads, $later part later"); wrong.take(40).forEach { println("NOTE $it") }
+        println("NOTE all: $right of $all right, $opposite say the opposite, $unknown forks are not in the app's roads, $later part later"); wrong.take(40).forEach { println("NOTE $it") }; skipped.forEach { println("NOTE skipped $it") }
         assertTrue("enough forks: $all", all > 250); assertEquals("never the opposite", 0, opposite); assertTrue("$right of $all", right >= all * .97)
     }
 
