@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.*
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +31,7 @@ import app.nearlythere.*
 import app.nearlythere.R
 import app.nearlythere.engine.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 fun Modifier.horizontal() = composed { horizontalScroll(rememberScrollState()) }
 
@@ -156,6 +158,11 @@ fun Settings(nt: NearlyThere, back: () -> Unit, privacy: () -> Unit) {
                 Item(stringResource(R.string.google_button), R.drawable.i_person, stringResource(R.string.google_why), onClick = if (!doing.busy && state is Session.State.None) ({ doing { if (nt.cloud.google(a) != null) { google = true; say(joined) } } }) else null)
                 if (state !is Session.State.None) Small(stringResource(R.string.google_later), Modifier.padding(start = 70.dp, end = 16.dp, bottom = 10.dp))
             }
+        }
+        Head(stringResource(R.string.data_title))
+        val stand by nt.live.stand.collectAsState(); val scope = rememberCoroutineScope()
+        Group {
+            Item(if (stand.busy) stringResource(R.string.data_busy) else stringResource(R.string.data_places, day(stand.places)), R.drawable.i_pin, stringResource(R.string.data_roads, day(stand.roads)) + "\n" + stringResource(if (stand.reached) R.string.data_how else R.string.data_offline), onClick = { scope.launch { nt.live.look(now = true) } })
         }
         Head(stringResource(R.string.about_title))
         Group {

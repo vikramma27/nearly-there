@@ -18,7 +18,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -30,6 +32,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -206,11 +209,15 @@ private fun Places(nt: NearlyThere, o: Session.State.Open, title: String, previe
     val friendSpot = friend?.start ?: preview ?: return
     var wanted by rememberSaveable { mutableStateOf(o.m.wanted.toList()) }
     val wish = Wish(Person(mine.start!!, mine.mode, mine.rough), Person(friendSpot, friend?.mode ?: Mode.TWO_WHEELER, friend?.rough ?: true), wanted.toSet())
-    val all by produceState(emptyList<Venue>()) { value = nt.data.venues.await() }
-    val found by produceState<Suggestions?>(null, wish) {
-        value = null
-        val t = System.nanoTime(); val v = nt.data.venues.await(); val r = nt.data.roads().await()
-        value = withContext(Dispatchers.Default) { Rank.suggest(r, wish.a, wish.b, v, wish.wanted) }
+    val stamp by nt.data.stamp.collectAsState(); val month = remember { java.time.YearMonth.now().toString() }
+    val all by produceState(emptyList<Venue>(), stamp) { value = nt.data.venues() }
+    val asked = remember { arrayOfNulls<Wish>(1) }
+    val found by produceState<Suggestions?>(null, wish, stamp) {
+        // Newer places change the list in place. Only another question empties it.
+        if (asked[0] != wish) { value = null; asked[0] = wish }
+        nt.live.look(3_500)
+        val t = System.nanoTime(); val v = nt.data.venues(); val r = nt.data.roads().await()
+        value = withContext(Dispatchers.Default) { Rank.suggest(r, wish.a, wish.b, v, wish.wanted, month) }
         Log.i("NearlyThere", "suggestions in ${(System.nanoTime() - t) / 1_000_000} ms")
     }
     LaunchedEffect(found) { light(found?.list?.firstOrNull()?.let { f -> Lit(f.venue.spot, found!!.list.map { it.venue.spot }) }) }
@@ -268,7 +275,7 @@ private fun Places(nt: NearlyThere, o: Session.State.Open, title: String, previe
                 if (s.widened) Note(stringResource(R.string.widened))
                 val shown = theirs.map { it.id } + if (o.m.choice(me) is Choice.Different) mineLiked else emptySet()
                 s.list.filter { it.venue.id !in shown }.forEachIndexed { i, x -> key(x.venue.id) { Rise(i) { card(x) } } }
-                Gap(); Small(stringResource(R.string.times_how))
+                Gap(); Fresh(nt); Gap(8); Small(stringResource(R.string.times_how))
             }
         }
         Gap(); Leave(nt, o.host)
@@ -323,7 +330,25 @@ private fun Facts(nt: NearlyThere, o: Session.State.Open, v: Venue, longest: Int
         val ink = if (closed) colours.error else colours.secondary
         Pic(if (closed) R.drawable.i_warning else R.drawable.i_clock, null, Modifier.size(19.dp), ink); Spacer(Modifier.width(7.dp)); Text(stringResource(hours), style = type.titleSmall, color = ink)
     }
-    Text(listOfNotNull(if (closed || open) null else stringResource(hours), v.price?.let { "₹".repeat(it) } ?: stringResource(R.string.price_unknown), when (v.trust) { Trust.VERIFIED -> stringResource(R.string.trust_visited, v.checked ?: ""); Trust.CHECKED_ONLINE -> stringResource(R.string.trust_online, v.checked ?: ""); Trust.UNVERIFIED -> stringResource(R.string.trust_none) }).joinToString(" · "), style = type.bodySmall, color = colours.onSurfaceVariant)
+    val old = !v.likely(remember { java.time.YearMonth.now().toString() })
+    if (old) Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) { Pic(R.drawable.i_warning, null, Modifier.size(19.dp), colours.error); Spacer(Modifier.width(7.dp)); Text(stringResource(R.string.trust_old), style = type.titleSmall, color = colours.error) }
+    Text(listOfNotNull(if (closed || open) null else stringResource(hours), v.price?.let { "₹".repeat(it) } ?: stringResource(R.string.price_unknown), when (v.trust) { Trust.VERIFIED -> stringResource(R.string.trust_visited, v.checked ?: ""); Trust.CHECKED_ONLINE -> stringResource(R.string.trust_online, v.checked ?: ""); Trust.UNVERIFIED -> if (v.second) stringResource(R.string.trust_two) else v.seen?.let { stringResource(R.string.trust_seen, month(it)) } ?: stringResource(R.string.trust_none) }).joinToString(" · "), style = type.bodySmall, color = colours.onSurfaceVariant)
+    // Whether it is open today, holiday or not, only a service with people behind it knows. One tap asks the person's own maps app.
+    val c = LocalContext.current
+    Row(Modifier.clip(CircleShape).clickable(role = Role.Button) { lookUp(c, v.name, v.spot) }.heightIn(min = 48.dp).padding(end = 14.dp), verticalAlignment = Alignment.CenterVertically) { Pic(R.drawable.i_search, null, Modifier.size(19.dp), colours.primary.takeIf { colours.dark } ?: colours.onSurface); Spacer(Modifier.width(7.dp)); Text(stringResource(R.string.look_up), style = type.labelLarge) }
+}
+
+/** How new the places are. Someone without a network has to know when they are old. */
+@Composable
+private fun Fresh(nt: NearlyThere) {
+    val s by nt.live.stand.collectAsState()
+    if (!s.reached && System.currentTimeMillis() - s.places > 3 * 86_400_000L) Note(stringResource(R.string.data_old, day(s.places)))
+    else Row(verticalAlignment = Alignment.CenterVertically) { if (s.busy) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }; Small(if (s.busy) stringResource(R.string.data_busy) else stringResource(R.string.data_places, day(s.places))) }
+}
+
+/** Shows the place in the person's own maps app, which knows today's opening hours, pictures and telephone number. */
+private fun lookUp(c: android.content.Context, name: String, s: Spot) {
+    for (u in listOf("geo:${s.text()}?z=17&q=${Uri.encode(name)}", "https://www.google.com/maps/search/?api=1&query=${Uri.encode(name + " " + s.text())}")) try { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))); return } catch (e: ActivityNotFoundException) { }
 }
 
 /** Both times to the settled place, from where each person starts. */
@@ -343,7 +368,12 @@ private fun startTimes(nt: NearlyThere, o: Session.State.Open): Pair<Eta?, Eta?>
 private fun Settled(nt: NearlyThere, o: Session.State.Open, title: String, back: () -> Unit) {
     val a = LocalActivity.current!!; val doing = rememberDoing(); val say = LocalSay.current
     val p = o.m.venue!!; val f = o.friend; val name = f?.name ?: stringResource(R.string.your_friend)
-    val venue by produceState<Venue?>(null) { value = nt.data.venues.await().firstOrNull { it.id == p.id } }
+    val stamp by nt.data.stamp.collectAsState(); val stand by nt.live.stand.collectAsState(); var missing by remember { mutableStateOf(false) }
+    val venue by produceState<Venue?>(null, stamp) {
+        value = nt.data.venues().firstOrNull { it.id == p.id }
+        nt.live.look(); missing = nt.data.venues().none { it.id == p.id }
+    }
+    LaunchedEffect(p.id, o.mine?.start) { o.mine?.start?.let { nt.guide.ready(it, p.spot, o.mine!!.mode) } }
     val (ta, tb) = startTimes(nt, o)
     var denied by remember { mutableStateOf(false) }; var forever by remember { mutableStateOf(false) }
     val lost = stringResource(R.string.notifications_off)
@@ -358,6 +388,7 @@ private fun Settled(nt: NearlyThere, o: Session.State.Open, title: String, back:
     }) {
         LineNote(nt)
         Road(ta, tb, name, o.mine?.mode ?: Mode.TWO_WHEELER, f?.mode ?: Mode.TWO_WHEELER, firstLetter(o.mine?.name ?: "?"), big = true)
+        if (missing && stand.reached) { Gap(8); Note(stringResource(R.string.data_gone), action = stringResource(R.string.look_up)) { lookUp(a, p.name, p.spot) } }
         venue?.let { Gap(10); Facts(nt, o, it, maxOf(ta?.seconds ?: 0, tb?.seconds ?: 0)) }
         if (f?.trip != null) FriendLine(nt, o)
         Head(stringResource(R.string.ready))
@@ -376,7 +407,7 @@ private fun Settled(nt: NearlyThere, o: Session.State.Open, title: String, back:
 private fun Navigate(nt: NearlyThere, o: Session.State.Open, first: Boolean = false, here: (() -> Unit)? = null) {
     val c = LocalContext.current; val a = LocalActivity.current!!; val p = o.m.venue!!; val say = LocalSay.current; val copied = stringResource(R.string.copied); val mode = o.mine?.mode ?: Mode.TWO_WHEELER
     var none by remember { mutableStateOf(false) }; var warn by remember { mutableStateOf(false) }; var inexact by remember { mutableStateOf(false) }
-    val address by produceState<String?>(null) { value = nt.data.venues.await().firstOrNull { it.id == p.id }?.address }
+    val address by produceState<String?>(null) { value = nt.data.venues().firstOrNull { it.id == p.id }?.address }
     val guiding by nt.guide.state.collectAsState()
     fun start() { inexact = false; if (nt.guide.agreed) nt.guide.start(p, mode) else warn = true }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { if (nt.where.allowed == Where.Allowed.EXACT) start() else inexact = true }

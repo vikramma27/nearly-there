@@ -157,8 +157,10 @@ private fun Card(x: Guide.State.On) {
 /** Both people's times side by side: this app is about two. */
 @Composable
 private fun Times(x: Guide.State.On, friend: Triple<String, Eta?, Mode>?) {
-    val c = LocalContext.current; val mine = Eta(x.now.seconds.toInt())
+    val c = LocalContext.current; val mine = Eta(x.left)
     val clock = android.text.format.DateFormat.getTimeFormat(c).format(java.util.Date(System.currentTimeMillis() + mine.seconds * 1000L))
+    // Roads change slowly, but whoever could not fetch the newest ones for days has to know it.
+    if (System.currentTimeMillis() - x.roads > 4 * 86_400_000L) Text(stringResource(R.string.g_old, day(x.roads)), Modifier.padding(bottom = 6.dp), style = type.bodySmall, color = Ink.yellow)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Dot(Ink.yellow); Column(Modifier.weight(1f)) { Text(say(mine), style = type.headlineMedium); Text("${Words.distance(c, Caller.round(x.now.metres))} · ${stringResource(R.string.g_arrival, clock)}", style = type.bodyMedium, color = colours.onSurfaceVariant) }
         if (friend != null) { Spacer(Modifier.width(12.dp)); Dot(Ink.red); Column { Text(friend.second?.let { say(it) } ?: "–", style = type.headlineMedium); Text(friend.first, Modifier.widthIn(max = 120.dp), style = type.bodyMedium, color = colours.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } }

@@ -38,7 +38,7 @@ class Guide(private val app: NearlyThere) {
         /** No way was found, or the phone may not know exactly where it is. */
         data class None(val place: Meetup.Place) : State
         /** [since] is when [now] was true, in time since the phone started. */
-        data class On(val place: Meetup.Place, val scene: Picture, val now: Now, val since: Long, val weak: Boolean, val arrived: Boolean) : State
+        data class On(val place: Meetup.Place, val scene: Picture, val now: Now, val since: Long, val weak: Boolean, val arrived: Boolean, /** Seconds still to go at the real pace of this trip. */ val left: Int, /** When the map was like the roads used here. */ val roads: Long) : State
     }
 
     private val _state = MutableStateFlow<State>(State.Off)
@@ -70,12 +70,17 @@ class Guide(private val app: NearlyThere) {
         }
     }
 
+    /** When the map was like the roads that were opened last. */
+    var roadsAt = 0L; private set
+    /** Fetches the newest roads of the way while there is still time and a network. */
+    suspend fun ready(from: Spot, to: Spot, m: Mode) { if (m != Mode.TRANSIT) try { prepare(from, to, m) } catch (e: Exception) { if (e is CancellationException) throw e; Log.w("NearlyThere", "directions not ready: $e") } catch (e: OutOfMemoryError) { Log.w("NearlyThere", "directions: no room") } }
+
     /** Opens the roads between here and there. */
     internal suspend fun prepare(from: Spot, to: Spot, mode: Mode): Net.Goal? = withContext(Dispatchers.Default) {
         val t = System.nanoTime()
         val rough = app.data.roads().await()?.to(to, mode)?.way(from).orEmpty()
         val spots = (if (rough.size > 1) rough else (0..20).map { Spot(from.lat + (to.lat - from.lat) * it / 20, from.lon + (to.lon - from.lon) * it / 20) }) + from + to
-        val net = file.around(spots, from)
+        val (net, at) = app.live.around(file, spots, from); roadsAt = at
         net.goal(to, mode).also { Log.i("NearlyThere", "directions: ${net.roads} roads ready in ${(System.nanoTime() - t) / 1_000_000} ms") }
     }
 }
@@ -100,7 +105,7 @@ class GuideService : Service() {
         val g = nt.guide; val words = Me.words(this@GuideService)
         if (wake == null) wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nearlythere:guide").apply { acquire(Times.LIFE + Times.EXTENSION) }
         val v = voice ?: Voice(this@GuideService) { g.able.value = false }.also { voice = it }
-        var drive: Drive? = null; var goal: Net.Goal? = null; var scene: Picture? = null; val caller = Caller(); var preparing: Job? = null; var asked = 0L; var weakSince = 0L
+        var drive: Drive? = null; var goal: Net.Goal? = null; var scene: Picture? = null; val caller = Caller(); val pace = Pace(); var preparing: Job? = null; var asked = 0L; var weakSince = 0L
         // When the meetup is over there is nothing to drive to.
         launch { nt.session.state.collect { if (it !is Session.State.Open && it !is Session.State.Opening) { g.stop(); stopSelf() } } }
         launch { air().collect { (hpa, at) -> drive?.air?.take(hpa, at) } }
@@ -112,7 +117,7 @@ class GuideService : Service() {
         launch { delay(45_000); if (drive == null && preparing == null) g.set(Guide.State.None(place)) }
         fun show(d: Drive, at: Long, weak: Boolean, arrived: Boolean = false) {
             val sc = scene?.takeIf { it.way === d.way } ?: Picture(d.way).also { scene = it }
-            g.set(Guide.State.On(place, sc, d.now(), at, weak, arrived))
+            val n = d.now(); g.set(Guide.State.On(place, sc, n, at, weak, arrived, pace.real(n.seconds.toInt()), g.roadsAt))
         }
         try {
             nt.where.fixes(1_000).collect { f ->
@@ -134,6 +139,7 @@ class GuideService : Service() {
                 if (f.accuracy > 60) { if (weakSince == 0L) weakSince = f.at; if (f.at - weakSince > 5_000) show(d, SystemClock.elapsedRealtime(), true); return@collect }
                 weakSince = 0L
                 val t = System.nanoTime(); val news = withContext(Dispatchers.Default) { d.take(f) }; val now = d.now()
+                if (!now.lost) pace.take(f.spot, now.seconds.toInt(), f.at)
                 show(d, f.at, false, news == Drive.News.ARRIVED)
                 if (news == Drive.News.NEW_WAY) { Log.i("NearlyThere", "directions: new way after ${(System.nanoTime() - t) / 1_000_000} ms, ${d.way.long.toInt()} m"); trace(d.way) }
                 when (news) {

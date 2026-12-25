@@ -92,6 +92,19 @@ class RealGuideTest {
         }
     }
 
+    /** The test phones of GitHub always say "north". On Anna Flyover, where the way bends to the south, this once sent everybody back. */
+    @Test fun `no false alarms when the phone's direction is stuck`() {
+        for (trip in listOf(Spot(13.0585, 80.2565) to Spot(13.0365, 80.2440), central to airport)) for (stuck in listOf(0f, 135f)) {
+            val net = between(trip.first, trip.second); val w = net.goal(trip.second, Mode.CAR)!!.way(trip.first)!!; val d = Drive(net.goal(trip.second, Mode.CAR)!!, w); var m = 0f; var time = 0L; val news = ArrayList<Int>()
+            while (m < w.long - 30) {
+                val p = w.track.at(m); time += 1300; for (k in 1..5) d.air.take(1008f - p.z * .12f, time - 1300 + k * 260L)
+                if (d.take(Fix(net.plane.spot(p.x, p.y), 5f, time, speed = 13f, heading = stuck)) == Drive.News.NEW_WAY) news += m.toInt()
+                m += 17f
+            }
+            assertTrue("$stuck: new ways at $news of ${w.long}", news.isEmpty())
+        }
+    }
+
     /** The same drive with the errors that a phone in a city really has. The driver keeps to the way, so any "new way" is a false alarm. */
     @Test fun `no false alarms on long drives with bad positions`() {
         var alarms = 0; var kilometres = 0.0; var levels = 0; var known = 0

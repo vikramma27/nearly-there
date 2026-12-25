@@ -108,7 +108,7 @@ class Wrist(private val app: NearlyThere) {
             null -> Glance.How.NOT_YET; Trip.ARRIVED -> Glance.How.ARRIVED; Trip.STOPPED, Trip.NO_PERMISSION -> Glance.How.STOPPED
             Trip.SHARING -> when (presence) { Presence.LIVE -> Glance.How.MOVING; Presence.STALE -> Glance.How.OLD; Presence.OFFLINE -> Glance.How.OFFLINE }
         }
-        return Glance(phase, tag, f?.name ?: c.getString(R.string.your_friend), o.m.venue?.name.orEmpty(), sharing, g?.let { Eta(it.now.seconds.toInt()) } ?: s.mine.value.eta.takeIf { sharing },
+        return Glance(phase, tag, f?.name ?: c.getString(R.string.your_friend), o.m.venue?.name.orEmpty(), sharing, g?.let { Eta(it.left) } ?: s.mine.value.eta.takeIf { sharing },
             if (there) Eta(0) else live?.eta?.let { Eta(it, f?.rough == true || live.weak) }, how, if (f == null) c.getString(R.string.waiting_friend) else friendWords(c, f, live, now, presence).first, g?.let { turn(c, it) }, voice)
     }
 

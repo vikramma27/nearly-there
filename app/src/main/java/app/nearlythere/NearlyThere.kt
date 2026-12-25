@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 class NearlyThere : Application() {
     val me by lazy { Me(this) }
     val data by lazy { Data(this) }
+    val live by lazy { Live(this) }
     val cloud by lazy { Cloud(this) }
     val where by lazy { Where(this) }
     val notices by lazy { Notices(this) }

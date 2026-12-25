@@ -75,7 +75,7 @@ fun Picker(nt: NearlyThere, title: String, first: Spot?, onBack: () -> Unit, onD
     var chosen by remember { mutableStateOf(centre) }
     var query by remember { mutableStateOf("") }; var jump by remember { mutableIntStateOf(0) }
     fun go(s: Spot) { centre = s; chosen = s; query = ""; jump++ }
-    val venues by produceState(emptyList<Venue>()) { value = nt.data.venues.await() }
+    val venues by produceState(emptyList<Venue>()) { value = nt.data.venues() }
     val found by produceState<List<Venue>?>(null, query, venues) { value = null; delay(200); value = if (query.isBlank() || venues.isEmpty()) null else withContext(Dispatchers.Default) { Search.find(query, venues, chosen, 5) } }
     Surface(Modifier.fillMaxSize(), color = Ink.night, contentColor = androidx.compose.ui.graphics.Color.White) { MaterialTheme(night) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {

@@ -146,13 +146,13 @@ class GuideTest {
     private inner class Trip(val s: Streets, to: Spot, val start: Spot, val mode: Mode = Mode.CAR) {
         val net = s.net(); val goal = net.goal(to, mode)!!; val drive = Drive(goal, goal.way(start)!!); val caller = Caller(); var time = 0L
         val said = ArrayList<Call>(); val news = ArrayList<Drive.News>(); val heard = ArrayList<Now>()
-        fun go(line: List<Pair<Int, Int>>, speed: Float = 12f, off: (Float) -> Pair<Float, Float> = { 0f to 0f }, height: (Float) -> Float? = { null }): Trip {
+        fun go(line: List<Pair<Int, Int>>, speed: Float = 12f, off: (Float) -> Pair<Float, Float> = { 0f to 0f }, height: (Float) -> Float? = { null }, heading: (Float) -> Float = { it }): Trip {
             val t = Track(FloatArray(line.size) { line[it].first.toFloat() }, FloatArray(line.size) { line[it].second.toFloat() }, FloatArray(line.size).also { d -> for (i in 1 until line.size) d[i] = d[i - 1] + kotlin.math.hypot((line[i].first - line[i - 1].first).toFloat(), (line[i].second - line[i - 1].second).toFloat()) }, FloatArray(line.size))
             var m = 0f
             while (m < t.long) {
                 val p = t.at(m); val (dx, dy) = off(m); time += 1000
                 height(m)?.let { h -> for (k in 1..4) drive.air.take(1010f - h / 8.6f, time - 1000 + k * 250L) }
-                news += drive.take(Fix(s.spot(p.x + dx, p.y + dy), 8f, time, speed = speed, heading = p.heading))
+                news += drive.take(Fix(s.spot(p.x + dx, p.y + dy), 8f, time, speed = speed, heading = heading(p.heading)))
                 val n = drive.now(); heard += n; caller.take(drive.way, n)?.let(said::add); m += speed
             }
             return this
@@ -165,6 +165,16 @@ class GuideTest {
         assertTrue("no other way was needed: ${t.news}", t.news.none { it == Drive.News.NEW_WAY }); assertEquals(Drive.News.ARRIVED, t.news.last())
         val fork = t.said.filter { it.sign.kind == Sign.Kind.BELOW }; assertEquals(listOf(Call.Stage.FAR, Call.Stage.NEAR, Call.Stage.NOW), fork.map { it.stage }); assertEquals(3, fork.map { it.stage }.toSet().size)
         val gone = t.heard.map { it.metres }; assertTrue("never jumps back", gone.zipWithNext().all { (a, b) -> b <= a + 1 })
+    }
+
+    @Test fun `a phone whose direction is stuck does not cause new ways, and still notices a wrong turn`() {
+        for (stuck in listOf(0f, 90f, 180f, 270f)) {
+            val s = Streets(); val a = s.place(0, 0); val b = s.place(0, 500); val c = s.place(0, 1000); val d = s.place(500, 500); val e = s.place(500, 1000); val f = s.place(0, 1500); val g = s.place(500, 1500)
+            s.road(a, b, c, f).road(b, d).road(c, e).road(d, e, g).road(f, g)
+            val right = Trip(s, s.spot(499, 990), s.spot(0, 0)).go(listOf(0 to 0, 0 to 500, 500 to 500, 500 to 990), heading = { stuck }); val left = Trip(s, s.spot(499, 990), s.spot(0, 0)).go(listOf(0 to 0, 0 to 1000, 500 to 1000), heading = { stuck })
+            assertTrue("$stuck: one of the two equal ways is kept", right.news.count { it == Drive.News.NEW_WAY } + left.news.count { it == Drive.News.NEW_WAY } <= 1)
+            assertTrue("$stuck", listOf(right, left).all { it.news.last() == Drive.News.ARRIVED })
+        }
     }
 
     @Test fun `the wrong turn is noticed and a new way comes at once`() {

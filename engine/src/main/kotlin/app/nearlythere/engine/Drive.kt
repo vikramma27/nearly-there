@@ -55,6 +55,8 @@ class Drive(private val goal: Net.Goal, start: Way) {
     var mistake: Sign? = null; private set
     val air = Air()
     private var at = 0f; private var speed = 0f; private var going: Float? = null
+    /** How often in a row the direction that the phone reports did not fit to where it really went. */
+    private var odd = 0
     private var last: Fix? = null; private var anchor: Fix? = null
     private var missed = 0; private var renewed = 0L; private var lost = false
     /** The last fork with an easily mistaken road: when it was passed, and the line of that other road. */
@@ -67,8 +69,10 @@ class Drive(private val goal: Net.Goal, start: Way) {
         val dt = if (l == null) 1f else (f.at - l.at) / 1000f
         speed = f.speed ?: l?.let { (metres(it.spot, f.spot) / dt).toFloat() } ?: 0f
         // The phone's own direction is only good while it moves. Otherwise the last twelve metres tell it.
+        // Some phones report one that is stuck. Whoever moves shows where they are going, so a direction that does not fit twice in a row is left out.
+        if (f.heading != null && l != null && metres(l.spot, f.spot) > maxOf(6f, f.accuracy * .6f)) odd = if (abs(turn(f.heading, bearing(x - way.net.plane.x(l.spot), y - way.net.plane.y(l.spot)))) > 60) minOf(odd + 1, 5) else maxOf(odd - 1, 0)
         val a = anchor
-        if (f.heading != null && speed > 2.5f) { going = f.heading; anchor = f }
+        if (f.heading != null && speed > 2.5f && odd < 2) { going = f.heading; anchor = f }
         else if (a == null) anchor = f
         else if (metres(a.spot, f.spot) > maxOf(12f, f.accuracy)) { going = bearing(x - way.net.plane.x(a.spot), y - way.net.plane.y(a.spot)); anchor = f }
         last = f

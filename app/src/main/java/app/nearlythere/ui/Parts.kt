@@ -46,6 +46,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -416,3 +417,8 @@ fun rememberDoing(): Doing {
     val scope = rememberCoroutineScope(); val say = LocalSay.current; val r = LocalResources.current
     return remember(r) { Doing(scope) { say(r.getString(troubleText(it))) } }
 }
+
+/** A moment as people write it: 25 Dec 2026, 6:00 pm. */
+@Composable fun day(at: Long): String { val l = LocalConfiguration.current.locales[0]; return remember(at, l) { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT, l).format(java.util.Date(at)) } }
+/** 2026-12 as people write it: December 2026. */
+@Composable fun month(m: String): String { val l = LocalConfiguration.current.locales[0]; return remember(m, l) { java.time.YearMonth.parse(m).format(java.time.format.DateTimeFormatter.ofPattern("LLLL yyyy", l)) } }

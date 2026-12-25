@@ -138,7 +138,7 @@ class Session(private val app: NearlyThere) {
     private fun run() {
         val m = id ?: return
         job?.cancel()
-        app.data.roads(); app.data.venues.start()
+        app.data.roads(); scope.launch { app.live.look() }
         job = scope.launch {
             launch { while (true) { _now.value = cloud.clock.now(); look(); delay(1_000) } }
             launch { reach() }
