@@ -33,6 +33,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -228,6 +229,6 @@ class Doing(private val scope: CoroutineScope, private val failed: (Throwable) -
 }
 @Composable
 fun rememberDoing(): Doing {
-    val scope = rememberCoroutineScope(); val say = LocalSay.current; val c = LocalContext.current
-    return remember { Doing(scope) { say(c.getString(troubleText(it))) } }
+    val scope = rememberCoroutineScope(); val say = LocalSay.current; val r = LocalResources.current
+    return remember(r) { Doing(scope) { say(r.getString(troubleText(it))) } }
 }

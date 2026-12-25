@@ -12,7 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -27,7 +27,7 @@ import app.nearlythere.R
 @Composable
 fun Welcome(nt: NearlyThere, invited: Boolean) {
     val a = LocalActivity.current!!; val doing = rememberDoing(); val stage = LocalStage.current
-    val tamil = LocalContext.current.resources.configuration.locales[0].language == "ta"
+    val tamil = LocalConfiguration.current.locales[0].language == "ta"
     var name by rememberSaveable { mutableStateOf("") }
     var adult by rememberSaveable { mutableStateOf(false) }
     var tried by rememberSaveable { mutableStateOf(false) }

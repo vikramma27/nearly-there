@@ -15,7 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -36,7 +36,7 @@ fun Field(value: String, label: String, search: Boolean = false, code: Boolean =
 )
 
 /** The Tamil name comes first when the app speaks Tamil and the name is known. */
-@Composable fun names(v: Venue): Pair<String, String?> = if (LocalContext.current.resources.configuration.locales[0].language == "ta" && v.tamil != null) v.tamil!! to v.name else v.name to v.tamil
+@Composable fun names(v: Venue): Pair<String, String?> = if (LocalConfiguration.current.locales[0].language == "ta" && v.tamil != null) v.tamil!! to v.name else v.name to v.tamil
 
 @Composable
 fun VenueLine(v: Venue, onTap: () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onTap).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -125,7 +125,7 @@ fun Settings(nt: NearlyThere, back: () -> Unit, privacy: () -> Unit) {
     val a = LocalActivity.current!!; val doing = rememberDoing(); val say = LocalSay.current
     val state by nt.session.state.collectAsState()
     var google by remember { mutableStateOf(nt.cloud.isGoogle) }; var delete by remember { mutableStateOf(false) }
-    val tamil = LocalContext.current.resources.configuration.locales[0].language == "ta"
+    val tamil = LocalConfiguration.current.locales[0].language == "ta"
     val joined = stringResource(R.string.google_on); val deleted = stringResource(R.string.deleted)
     Page(stringResource(R.string.settings), back) {
         Head(stringResource(R.string.language))
