@@ -20,3 +20,6 @@ __pycache__/
 node_modules/
 *.log
 firebase/.firebase/
+
+# The finished videos are in the release videos-1 of nearly-there-app
+/promo/videos/
