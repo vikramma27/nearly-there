@@ -7,7 +7,12 @@ import time
 import urllib.error
 import urllib.request
 
-DB = "https://nearly-there-app-default-rtdb.asia-southeast1.firebasedatabase.app"
+# In a trial run everything goes to the stand-in on this computer, where the owner of the test may also turn back the time.
+TRIAL = os.environ.get("TRIAL") == "1"
+DB = "http://127.0.0.1:9000" if TRIAL else "https://nearly-there-app-default-rtdb.asia-southeast1.firebasedatabase.app"
+NS = "&ns=nearly-there-app-default-rtdb" if TRIAL else ""
+AUTH = "http://127.0.0.1:9099/identitytoolkit.googleapis.com" if TRIAL else "https://identitytoolkit.googleapis.com"
+KEY = os.environ.get("FIREBASE_API_KEY") or "missing"
 SIGNS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 NOW = {".sv": "timestamp"}
 
@@ -16,8 +21,8 @@ class Denied(Exception):
     pass
 
 
-def call(url, method="GET", body=None):
-    r = urllib.request.Request(url, method=method, data=None if body is None else json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+def call(url, method="GET", body=None, **more):
+    r = urllib.request.Request(url, method=method, data=None if body is None else json.dumps(body).encode(), headers={"Content-Type": "application/json", **more})
     try:
         return json.load(urllib.request.urlopen(r, timeout=20))
     except urllib.error.HTTPError as e:
@@ -28,21 +33,27 @@ def call(url, method="GET", body=None):
         raise RuntimeError(f"{e.code} {text[:200]}") from None
 
 
+def owner(path, value):
+    """Only in a trial: writes past the rules, to make a meetup older than it is."""
+    assert TRIAL
+    return call(f"{DB}/{path}.json?x=1{NS}", "PUT", value, Authorization="Bearer owner")
+
+
 class Friend:
     def __init__(self, name):
         self.name = name
-        r = call("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + os.environ["FIREBASE_API_KEY"], "POST", {"returnSecureToken": True})
+        r = call(f"{AUTH}/v1/accounts:signUp?key={KEY}", "POST", {"returnSecureToken": True})
         self.uid, self.token = r["localId"], r["idToken"]
         self.m = self.code = None
 
     def get(self, path):
-        return call(f"{DB}/{path}.json?auth={self.token}")
+        return call(f"{DB}/{path}.json?auth={self.token}{NS}")
 
     def put(self, path, value):
-        return call(f"{DB}/{path}.json?auth={self.token}", "DELETE" if value is None else "PUT", value)
+        return call(f"{DB}/{path}.json?auth={self.token}{NS}", "DELETE" if value is None else "PUT", value)
 
     def update(self, values):
-        return call(f"{DB}/.json?auth={self.token}", "PATCH", values)
+        return call(f"{DB}/.json?auth={self.token}{NS}", "PATCH", values)
 
     def denied(self, work):
         try:
@@ -110,6 +121,6 @@ class Friend:
         except (Denied, RuntimeError):
             pass
         try:
-            call("https://identitytoolkit.googleapis.com/v1/accounts:delete?key=" + os.environ["FIREBASE_API_KEY"], "POST", {"idToken": self.token})
+            call(f"{AUTH}/v1/accounts:delete?key={KEY}", "POST", {"idToken": self.token})
         except RuntimeError:
             pass

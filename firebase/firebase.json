@@ -1,4 +1,68 @@
 {
-  "database": { "rules": "database.rules.json" },
-  "emulators": { "database": { "port": 9000 }, "ui": { "enabled": false }, "singleProjectMode": true }
+  "database": {
+    "rules": "database.rules.json"
+  },
+  "hosting": {
+    "public": "public",
+    "ignore": [
+      "firebase.json"
+    ],
+    "rewrites": [
+      {
+        "source": "/m/**",
+        "destination": "/invite.html"
+      }
+    ],
+    "redirects": [
+      {
+        "source": "/",
+        "destination": "https://vikramma27.github.io/nearly-there-app/",
+        "type": 302
+      }
+    ],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "Referrer-Policy",
+            "value": "no-referrer"
+          },
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          },
+          {
+            "key": "X-Frame-Options",
+            "value": "DENY"
+          },
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; script-src 'self' 'sha256-8pyz2CHbKFJjsOAo6pnEA53m0D/AHZ/Vi3au2V2ZoW0='"
+          }
+        ]
+      },
+      {
+        "source": "/a/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=604800"
+          }
+        ]
+      }
+    ]
+  },
+  "emulators": {
+    "database": {
+      "port": 9000
+    },
+    "ui": {
+      "enabled": false
+    },
+    "singleProjectMode": true,
+    "auth": {
+      "port": 9099
+    }
+  }
 }

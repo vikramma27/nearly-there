@@ -15,14 +15,14 @@ class MainActivity : ComponentActivity() {
 
     override fun attachBaseContext(c: Context) = super.attachBaseContext(Me.words(c))
 
-    override fun onCreate(saved: Bundle?) {
+    override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
-        super.onCreate(saved)
-        if (saved == null) invite(intent)
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) invite(intent)
         setContent { Look { App(nt) } }
     }
 
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); invite(i) }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); invite(intent) }
     private fun invite(i: Intent?) { i?.data?.toString()?.let(Invite::find)?.let { nt.invited.value = it } }
 
     override fun onStart() { super.onStart(); nt.visible = true; nt.notices.clear() }

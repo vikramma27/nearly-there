@@ -54,8 +54,8 @@ class Cloud(private val c: Context) {
     val clock = Clock()
     private val fb = FirebaseApp.initializeApp(c, FirebaseOptions.Builder().setApiKey(BuildConfig.FIREBASE_API_KEY).setProjectId("nearly-there-app")
         .setApplicationId("1:679331182335:android:f918bc77df05bdea167eca").setDatabaseUrl("https://nearly-there-app-default-rtdb.asia-southeast1.firebasedatabase.app").build())
-    private val auth = FirebaseAuth.getInstance(fb)
-    private val db = FirebaseDatabase.getInstance(fb).also { it.goOffline() }
+    private val auth = FirebaseAuth.getInstance(fb).also { if (BuildConfig.TRIAL) it.useEmulator("10.0.2.2", 9099) }
+    private val db = FirebaseDatabase.getInstance(fb).also { if (BuildConfig.TRIAL) it.useEmulator("10.0.2.2", 9000); it.goOffline() }
 
     fun internet(): Boolean {
         val m = c.getSystemService(ConnectivityManager::class.java)

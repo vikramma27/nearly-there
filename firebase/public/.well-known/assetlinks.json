@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.nearlythere",
+      "sha256_cert_fingerprints": [
+        "58:DB:3A:31:39:D3:5E:9C:4D:0C:4F:B2:E6:AA:F9:6F:26:58:28:54:AB:6D:AC:3B:D0:25:CB:78:99:7E:35:BB"
+      ]
+    }
+  }
+]

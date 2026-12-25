@@ -15,7 +15,7 @@ T_NAGAR = (13.0418, 80.2341)
 TAMBARAM = (12.9249, 80.1275)
 MADURAI = (9.9252, 78.1198)
 
-APK, OUT, WHAT = sys.argv[1:]
+APK, OUT = sys.argv[1:3]
 p = Phone(pictures=OUT)
 friends = []
 T0 = time.time()
@@ -318,16 +318,17 @@ def permissions():
 
 print(p.adb("install", "-r", APK).strip())
 p.adb("logcat", "-c")
-try:
-    permissions()
-    {"host": host, "guest": guest, "edges": edges}[WHAT]()
-finally:
-    c = p.crash()
+if __name__ == "__main__":
+    try:
+        permissions()
+        {"host": host, "guest": guest, "edges": edges}[sys.argv[3]]()
+    finally:
+        c = p.crash()
+        if c:
+            print("CRASH\n" + "\n".join(c[:60]))
+        print("\n".join("    log: " + l for l in p.logs()[-25:]))
+        for x in friends:
+            x.bye()
     if c:
-        print("CRASH\n" + "\n".join(c[:60]))
-    print("\n".join("    log: " + l for l in p.logs()[-25:]))
-    for x in friends:
-        x.bye()
-if c:
-    raise SystemExit("The app crashed")
-ok("no crash")
+        raise SystemExit("The app crashed")
+    ok("no crash")

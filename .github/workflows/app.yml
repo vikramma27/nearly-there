@@ -14,10 +14,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v5
+        with: { gradle-version: "9.9.2" }
+      - run: gradle --console=plain :app:lintRelease
+      - if: always()
+        run: grep -E 'Error:|Warning:' app/build/reports/lint-results-release.txt | cut -c1-300 | head -80 || true
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy: { fail-fast: false, matrix: { task: [assembleRelease, lintRelease] } }
+    strategy: { fail-fast: false, matrix: { task: [assembleRelease, assembleTrial] } }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -43,6 +56,9 @@ jobs:
       - if: matrix.task == 'assembleRelease'
         uses: actions/upload-artifact@v4
         with: { name: apk, path: app/build/outputs/apk/release/app-release.apk, retention-days: 14 }
+      - if: matrix.task == 'assembleTrial'
+        uses: actions/upload-artifact@v4
+        with: { name: trial, path: app/build/outputs/apk/trial/app-trial.apk, retention-days: 3 }
 
   phone:
     needs: build
@@ -73,3 +89,62 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "pictures-${{ matrix.api }}-${{ matrix.test }}", path: pictures, retention-days: 7, if-no-files-found: ignore }
+
+  times:
+    name: phone (36, times and faults)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: trial, path: apk }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - name: Stand-in database and sign-in on this computer
+        run: |
+          cd firebase && npx --yes firebase-tools@15 emulators:start --only auth,database --project nearly-there-app > ../stand-in.log 2>&1 &
+          for i in $(seq 1 60); do curl -s http://127.0.0.1:9000/.json > /dev/null && curl -s http://127.0.0.1:9099/ > /dev/null && break; sleep 2; done; tail -5 stand-in.log
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: python3 tools/phone/times.py apk/app-trial.apk pictures
+        env: { TRIAL: "1" }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pictures-times, path: pictures, retention-days: 7, if-no-files-found: ignore }
+
+  two:
+    name: two phones
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: apk }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: default
+          arch: x86_64
+          profile: pixel_4
+          cores: 2
+          ram-size: 2048M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash tools/phone/two.sh 30 default
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pictures-two, path: pictures, retention-days: 7, if-no-files-found: ignore }

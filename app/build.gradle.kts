@@ -29,17 +29,25 @@ android {
         }
     }
     buildTypes {
+        debug { buildConfigField("boolean", "TRIAL", "false") }
         release {
             isMinifyEnabled = true; isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
+            buildConfigField("boolean", "TRIAL", "false")
+        }
+        // The same app, but talking to a stand-in database on GitHub's own computer, where a test may turn back the time. Never published.
+        create("trial") {
+            initWith(getByName("release"))
+            buildConfigField("boolean", "TRIAL", "true")
+            matchingFallbacks += "release"
         }
     }
     // The map library is packed tightly: a much smaller download for a little more space on the phone.
     packaging { jniLibs { useLegacyPackaging = true } }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    lint { warningsAsErrors = false; abortOnError = true; checkReleaseBuilds = false; error += listOf("MissingTranslation", "ExtraTranslation", "HardcodedText", "ContentDescription") }
+    lint { textReport = true; warningsAsErrors = false; abortOnError = true; checkReleaseBuilds = false; error += listOf("MissingTranslation", "ExtraTranslation", "HardcodedText", "ContentDescription") }
 }
 
 dependencies {
