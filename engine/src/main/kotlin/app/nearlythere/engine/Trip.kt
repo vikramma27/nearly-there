@@ -62,22 +62,31 @@ class Filter(private val approximate: Boolean = false) {
     companion object { const val WEAK = 80f; /** 200 km/h, in metres a second. */ const val FASTEST = 55.6 }
 }
 
-/** Arrived means within 100 m for 20 seconds without a break. */
+/** Arrived means within 100 m for 20 seconds without a break, and no longer riding: someone who drives past slowly has not arrived. */
 class Arrival(private val venue: Spot) {
     private var since: Long? = null; private var last = 0L
+    private val recent = ArrayDeque<Fix>()
     var arrived = false; private set
 
     fun take(f: Fix): Boolean {
         if (arrived) return true
+        recent.addLast(f)
+        while (recent.size > 2 && f.at - recent[1].at >= 5_000) recent.removeFirst()
         if (metres(f.spot, venue) > NEAR) { since = null; return false }
         // After a long silence nobody knows where the person was, so the count starts again.
         if (since == null || f.at - last > 45_000) since = f.at
         last = f.at
-        if (f.at - since!! >= HOLD) arrived = true
+        if (f.at - since!! >= HOLD && !riding(f)) arrived = true
         return arrived
     }
 
-    companion object { const val NEAR = 100.0; const val HOLD = 20_000L }
+    private fun riding(f: Fix): Boolean {
+        val before = recent.first()
+        if (before === f || f.at <= before.at) return false
+        return (metres(before.spot, f.spot) - f.accuracy) / ((f.at - before.at) / 1000.0) > RIDING
+    }
+
+    companion object { const val NEAR = 100.0; const val HOLD = 20_000L; /** Metres a second, faster than running. */ const val RIDING = 4.0 }
 }
 
 /** When to send a position: often while moving, rarely while waiting, but always before the friend's phone calls it old. */

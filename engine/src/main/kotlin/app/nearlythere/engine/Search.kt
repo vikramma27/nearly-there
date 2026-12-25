@@ -37,8 +37,11 @@ object Search {
     private fun sound(word: String): String {
         var w = word
         for ((from, to) in SPELLINGS) w = w.replace(from, to)
-        return buildString { for (ch in w) if (isEmpty() || last() != ch) append(ch) }
+        return buildString { for (ch in w) if (isEmpty() || last() != ch) append(ch) }.let { SAME[it] ?: it }
     }
+
+    /** Spellings of one word that differ by more than sound. The Tamil letters give the form on the right. */
+    private val SAME = mapOf("kovil" to "koyil", "koil" to "koyil", "kolil" to "koyil")
 
     private fun bones(w: String) = w.filterIndexed { i, ch -> i == 0 || ch !in "aeiouy" }
 

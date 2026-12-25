@@ -17,8 +17,14 @@ object Hours {
     fun at(hours: String?, day: DayOfWeek, minute: Int): State {
         val week = week(hours) ?: return State.UNKNOWN
         val d = day.value - 1
-        val today = week[d] ?: return State.UNKNOWN; val before = week[(d + 6) % 7] ?: return State.UNKNOWN
-        return if (today.any { minute in it } || before.any { minute + 1440 in it }) State.OPEN else State.CLOSED
+        val today = week[d]; val before = week[(d + 6) % 7]
+        return when {
+            today?.any { minute in it } == true || before?.any { minute + 1440 in it } == true -> State.OPEN
+            today == null -> State.UNKNOWN
+            // Yesterday may have run past midnight, and nothing is said about yesterday.
+            before == null && minute < 6 * 60 -> State.UNKNOWN
+            else -> State.CLOSED
+        }
     }
 
     /** For each day the open minutes, null for a day nothing is said about. Null altogether when the text is not understood. */

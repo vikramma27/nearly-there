@@ -26,7 +26,7 @@ object Rank {
     private const val GAP_WEIGHT = 0.6
 
     /** A checked place may take this much longer and still come first. */
-    private fun bonus(t: Trust) = when (t) { Trust.VERIFIED -> 300; Trust.CHECKED_ONLINE -> 240; Trust.UNVERIFIED -> 0 }
+    private fun bonus(t: Trust) = when (t) { Trust.VERIFIED -> 420; Trust.CHECKED_ONLINE -> 240; Trust.UNVERIFIED -> 0 }
 
     fun score(s: Suggestion) = s.longest + GAP_WEIGHT * s.gap - bonus(s.venue.trust)
 

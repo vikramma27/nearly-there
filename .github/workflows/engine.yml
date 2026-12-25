@@ -3,7 +3,7 @@ name: Engine tests
 
 on:
   push:
-    paths: ["engine/**", "*.gradle.kts", "gradle.properties", ".github/workflows/engine.yml"]
+    paths: ["engine/**", "app/src/main/assets/**", "*.gradle.kts", "gradle.properties", ".github/workflows/engine.yml"]
   workflow_dispatch:
 
 permissions:
