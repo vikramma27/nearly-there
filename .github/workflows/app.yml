@@ -1,0 +1,68 @@
+# Builds the signed app, then opens it on GitHub's Android phones: the oldest supported (8.0) and a new one (16). Nothing runs on the owner's PC.
+name: App
+
+on:
+  push:
+    paths: ["app/**", "engine/src/main/**", "*.gradle.kts", "gradle.properties", "tools/phone/**", ".github/workflows/app.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { task: [assembleRelease, lintRelease] } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v5
+        with: { gradle-version: "9.9.2" }
+      - name: ${{ matrix.task }}
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          export KEYSTORE_FILE="$RUNNER_TEMP/key.jks"; echo "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_FILE"
+          gradle --console=plain :app:${{ matrix.task }}
+          rm -f "$KEYSTORE_FILE"
+      - if: matrix.task == 'assembleRelease'
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs $APK | grep SHA-256
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs $APK | grep -qi 58db3a3139d35e9c4d0c4fb2e6aaf96f26582854ab6dac3bd025cb78997e35bb
+          echo "App size: $(du -h $APK | cut -f1)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: matrix.task == 'assembleRelease'
+        uses: actions/upload-artifact@v4
+        with: { name: apk, path: app/build/outputs/apk/release/app-release.apk, retention-days: 14 }
+
+  phone:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { include: [{ api: 26, image: default }, { api: 36, image: google_apis }] } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: apk }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.image }}
+          arch: x86_64
+          profile: pixel_4
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: python3 tools/phone/first.py apk/app-release.apk pictures
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "pictures-${{ matrix.api }}", path: pictures, retention-days: 7, if-no-files-found: ignore }

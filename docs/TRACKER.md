@@ -2,8 +2,10 @@
 
 Update this file whenever something changes. A box is ticked only when its test has passed, with a link to the run.
 
-**Now:** phase 0, repos and pipeline.
-**Next:** phase 1, venue and road files.
+**Now:** app shell and Firebase access. Engine (41 tests) and database rules (14 tests) pass on GitHub.
+**Next:** publish the rules, then the meetup flow.
+
+Firebase project: `nearly-there-app`, Realtime Database in Singapore, guest and Google sign-in on, guests deleted after 30 days, no analytics.
 **Last updated:** 25 December 2026
 
 ## Gates (from the PRD)
@@ -78,6 +80,13 @@ Update this file whenever something changes. A box is ticked only when its test 
 | E27 | Large font, TalkBack, dark, Tamil | no | no |
 
 New edge cases found while building go below, from E28.
+
+| ID | What | Designed | Tested |
+|---|---|---|---|
+| E28 | Guest account deleted by the 30-day clean-up while the app is still installed | no | no |
+| E29 | Phone with little memory cannot load all roads: use the main-roads file | no | no |
+| E30 | Riding slowly past the venue must not count as arrived | yes | engine test |
+| E31 | Name with invisible or text-turning characters | yes | no |
 
 ## Acceptance
 

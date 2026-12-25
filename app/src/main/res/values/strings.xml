@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Nearly There</string>
+    <string name="welcome_line">Pick a fair place. See each other arrive.</string>
+    <string name="welcome_joke">Kavin says 5 minutes. The map says 18.</string>
+    <string name="name_label">What should your friend call you?</string>
+    <string name="name_needed">Enter a name first</string>
+    <string name="adult_label">I am 18 or older</string>
+    <string name="adult_needed">This app shares live location, so it is only for people aged 18 or older</string>
+    <string name="go_on">Continue</string>
+    <string name="privacy_line">Your location is shared only with one friend, only during a trip, and is deleted at the end.</string>
+    <string name="hello">Hello, %1$s</string>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_line">இருவருக்கும் நியாயமான இடம். இருவரும் வந்து சேர்வதைப் பாருங்கள்.</string>
+    <string name="welcome_joke">கவின் 5 நிமிடம் என்கிறார். வரைபடம் 18 என்கிறது.</string>
+    <string name="name_label">உங்கள் நண்பர் உங்களை எப்படி அழைக்க வேண்டும்?</string>
+    <string name="name_needed">முதலில் ஒரு பெயரை எழுதுங்கள்</string>
+    <string name="adult_label">எனக்கு 18 வயது அல்லது அதற்கு மேல்</string>
+    <string name="adult_needed">இந்தச் செயலி நேரடி இருப்பிடத்தைப் பகிர்வதால், 18 வயது நிரம்பியவர்களுக்கு மட்டுமே</string>
+    <string name="go_on">தொடரவும்</string>
+    <string name="privacy_line">உங்கள் இருப்பிடம் ஒரே ஒரு நண்பருடன், பயணத்தின்போது மட்டுமே பகிரப்படும். முடிந்ததும் நீக்கப்படும்.</string>
+    <string name="hello">வணக்கம், %1$s</string>
+</resources>
