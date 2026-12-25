@@ -18,7 +18,14 @@ def get(url):
     return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "NearlyThere"}), timeout=120).read()
 
 
-j = json.loads(get("https://vikramma27.github.io/nearly-there-app/live.json"))
+found = []
+for u in ("https://vikramma27.github.io/nearly-there-app/live.json", "https://github.com/vikramma27/nearly-there-app/releases/download/live/live.json"):
+    try:
+        found.append(json.loads(get(u)))
+    except (OSError, ValueError) as e:
+        print(f"{u}: {e}")
+# The same map may lie there twice for a while: in the older form the source was one text.
+j = max(found, key=lambda x: (x["at"], isinstance(x["from"], list)))
 new = {}
 for k in TO:
     f = j["files"][k]
