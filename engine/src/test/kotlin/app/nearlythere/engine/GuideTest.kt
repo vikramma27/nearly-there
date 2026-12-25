@@ -89,7 +89,8 @@ class GuideTest {
     @Test fun `round the dividing strip is one U-turn`() {
         val s = Streets(); val a = s.place(0, 0); val b = s.place(0, 500); val c = s.place(0, 1000); val d = s.place(12, 1000); val e = s.place(12, 500); val f = s.place(12, 0)
         s.road(a, b, c, oneWay = true, kind = 1, name = "GST Road").road(d, e, f, oneWay = true, kind = 1, name = "GST Road").road(b, e)
-        assertEquals(listOf(Sign.Kind.U_TURN, Sign.Kind.ARRIVE), kinds(way(s, s.spot(0, 0), s.spot(12, 1))))
+        val w = way(s, s.spot(0, 0), s.spot(40, 200)); assertEquals(listOf(Sign.Kind.U_TURN, Sign.Kind.ARRIVE), kinds(w)); assertEquals(500f, w.signs[0].at, 3f); assertEquals(Side.LEFT, w.signs[1].side)
+        assertEquals("on foot one simply crosses", 200f, way(s, s.spot(0, 0), s.spot(15, 200), Mode.WALK).long, 5f)
     }
 
     @Test fun `the side on which the place lies`() {
@@ -172,6 +173,22 @@ class GuideTest {
         val t = Trip(s, s.spot(499, 500), s.spot(0, 0)).go(listOf(0 to 0, 0 to 1000, 500 to 1000, 500 to 510))
         assertEquals(1, t.news.count { it == Drive.News.NEW_WAY }); val at = t.news.indexOf(Drive.News.NEW_WAY); assertTrue("after ${(at + 1) * 12 - 500} m", (at + 1) * 12 - 500 in 20..110)
         assertEquals(Drive.News.ARRIVED, t.news.last())
+    }
+
+    @Test fun `someone who drives off in the opposite direction gets a way from there`() {
+        val s = Streets(); val a = s.place(0, 0); val b = s.place(0, 1000); val c = s.place(200, 1000); val d = s.place(200, 0); s.road(a, b).road(b, c).road(c, d).road(d, a)
+        val t = Trip(s, s.spot(0, 1), s.spot(0, 300)).go(listOf(0 to 300, 0 to 1000, 200 to 1000, 200 to 0, 0 to 0))
+        assertEquals("${t.news}", 1, t.news.count { it == Drive.News.NEW_WAY }); assertTrue(t.news.indexOf(Drive.News.NEW_WAY) < 6); assertEquals(Drive.News.ARRIVED, t.news.last())
+    }
+
+    @Test fun `a ramp that parts twice is one flyover`() {
+        // From the main road a slip road leaves to the left. After twenty metres it parts again: up on the right, a service road on the left.
+        val s = Streets(); val a = s.place(0, -1000); val b = s.place(0, 0); val m = s.place(0, 1500); val c = s.place(-6, 20); val u = s.place(-6, 60); val v = s.place(-6, 700); val w = s.place(-16, 700); val x = s.place(-6, 1400); val y = s.place(-16, 1400)
+        s.road(a, b, m, kind = 1, name = "Main Road").road(b, c, kind = 1).road(c, u, kind = 1).road(u, v, kind = 1, level = 1, flyover = "Test Flyover").road(v, x, kind = 1).road(c, w, kind = 4, bends = listOf(-16 to 60)).road(w, y, kind = 4)
+        val up = way(s, s.spot(0, -1000), s.spot(-6, 1399)); assertEquals(listOf(Sign.Kind.KEEP_LEFT, Sign.Kind.UP, Sign.Kind.ARRIVE), kinds(up)); assertEquals(Side.RIGHT, up.signs[1].side); assertEquals("Test Flyover", up.signs[1].flyover)
+        val t = Trip(s, s.spot(-6, 1399), s.spot(0, -1000)).go(listOf(0 to -1000, 0 to 0, -6 to 20, -6 to 1390)); assertEquals("the flyover is named from far away", Sign.Kind.UP, t.said.first().then?.kind)
+        val below = way(s, s.spot(0, -1000), s.spot(0, 1499)); assertEquals("the slip road could lead up", Sign.Kind.BELOW, below.signs[0].kind); assertEquals(Side.RIGHT, below.signs[0].side)
+        assertTrue(below.signs[0].wrong.any { below.net.level(it) > 0 })
     }
 
     private val up = listOf(0 to -1000, 0 to 900, 0 to 1990); private val down = listOf(0 to -1000, 0 to 0, -9 to 60, -9 to 840, 0 to 900, 0 to 1990)

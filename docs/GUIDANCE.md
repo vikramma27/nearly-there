@@ -2,7 +2,7 @@
 
 Wish of the owner, 25 December 2026: "Mappls shows whether to take the highway above or the service road below. Crack this kind of navigation so users don't miss important turns or track changes."
 
-**State:** designed, with a model that can be driven. Not in the app yet. Version 1 hands over to the person's own maps app, as the PRD asks (R9). This is meant for the version after it.
+**State:** built for version 1.1, in both the phone's app and the watch's. The results of the tests stand in `TRACKER.md`. It is marked "trial" until step 6 below has passed. The button for the person's own maps app stays (R9).
 **Model:** open `docs/guidance-model.html` in a browser. Real roads at the Koyambedu Flyover, Chennai.
 
 ## What the map data can carry

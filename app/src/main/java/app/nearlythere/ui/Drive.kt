@@ -65,7 +65,7 @@ import kotlin.math.sqrt
 @Composable
 fun DriveScreen(nt: NearlyThere, friend: Triple<String, Eta?, Mode>?, sharing: Boolean, otherApp: () -> Unit, close: () -> Unit) {
     val s by nt.guide.state.collectAsState(); val c = LocalContext.current; val spoken by nt.guide.spoken.collectAsState()
-    val able by nt.guide.able.collectAsState(); val say = LocalSay.current; val noVoice = stringResource(R.string.g_no_voice)
+    val able by nt.guide.able.collectAsState(); val say = LocalSay.current; val noVoice = stringResource(R.string.g_no_voice); val map = stringResource(R.string.g_map)
     LaunchedEffect(able) { if (!able) say(noVoice) }
     var whole by remember { mutableStateOf(false) }; var foot by remember { mutableIntStateOf(0) }; var head by remember { mutableIntStateOf(0) }
     val v = LocalView.current
@@ -75,7 +75,7 @@ fun DriveScreen(nt: NearlyThere, friend: Triple<String, Eta?, Mode>?, sharing: B
     MaterialTheme(night, typography = type) {
         Box(Modifier.fillMaxSize().background(Ink.night)) {
             val on = s as? Guide.State.On
-            City3D(on, whole, head, foot, Modifier.fillMaxSize().semantics { contentDescription = c.getString(R.string.g_map) })
+            City3D(on, whole, head, foot, Modifier.fillMaxSize().semantics { contentDescription = map })
             Box(Modifier.fillMaxWidth().height(210.dp).background(Brush.verticalGradient(listOf(Ink.night, Ink.night.copy(alpha = .75f), Color.Transparent))))
             Column(Modifier.align(Alignment.TopCenter).widthIn(max = 600.dp).fillMaxWidth().safeDrawingPadding().onSizeChanged { head = it.height }.padding(12.dp, 8.dp)) {
                 when (val x = s) {

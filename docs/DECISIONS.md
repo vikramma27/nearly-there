@@ -4,6 +4,14 @@ Newest first. "Owner" means the owner decided. "Proposed" needs the owner's appr
 
 | Date | Decision | By | Why |
 |---|---|---|---|
+| 25 Dec 2026 | Version 1.1 gets the app's own directions in 3D and an app for the Galaxy Watch 7. The hand-off to the person's maps app stays beside them | Owner | "Also ensure this 3d immersive impressive polished navigation is ensured in our app and real time sync with my owned samsung galaxy watch 7, create that watch app as well." |
+| 25 Dec 2026 | Version 1.0 is published first, as soon as all its tests pass, and 1.1 is built on the branch `guide` | Agent | A tested version is out while the bigger one is built |
+| 25 Dec 2026 | The road file for directions has 15.9 MB, above the limit of 10 MB that `GUIDANCE.md` had set | Agent | It holds every street of Tamil Nadu with bends, names, heights and forbidden turns. Leaving out detail in streets saved only 0.7 MB |
+| 25 Dec 2026 | Where a flyover and the road below it lie on top of each other, the lower road is drawn 17 m to the side | Agent | Otherwise the fork cannot be seen. Only the picture is moved, not the way |
+| 25 Dec 2026 | The app never says that someone is on a flyover while it cannot tell | Agent | Satellites cannot tell two roads apart that lie one above the other. A wrong "you are up" is worse than none |
+| 25 Dec 2026 | The watch gets names, minutes and the shape of the next 240 metres, never a position. It can stop the sharing but not start it | Agent | Consent belongs on the phone's screen (PRD). A lost watch tells nobody where someone is |
+| 25 Dec 2026 | The watch app is installed from this PC over Wi-Fi (`docs/WATCH.md`) | Agent | Watches cannot open a downloaded app file, and the Play Store costs money |
+| 25 Dec 2026 | On GitHub, phone and watch are joined by a cable that only the test version has | Agent | Google's pairing needs a signed-in account and the Play Store. The Bluetooth line itself can only be tried on the owner's watch |
 | 25 Dec 2026 | Connecting to the database asks for a real entry while it waits, not only for the state of the line | Agent | Firebase hangs up after 60 seconds without work and only real work wakes it. Whoever needed longer than a minute for the form could not make an invite; seen on GitHub's Android 16 phones |
 | 25 Dec 2026 | Maps use MapLibre's OpenGL edition instead of the default Vulkan one | Agent | The default edition crashed on GitHub's Android 8 phone ("No Vulkan compatible GPU found") and its map drawing crashed on the Android 11 one |
 | 25 Dec 2026 | Sharing, creating and joining run in the app's session, not in the screen that was tapped | Agent | The screen closes after the tap, and sharing that was cut off halfway counted as switched off |

@@ -237,9 +237,11 @@ class Net private constructor(
     inner class Goal internal constructor(val spot: Spot, val mode: Mode, internal val ends: List<Hit>) {
         /** Seconds from each point to the goal, without any wait for turning. */
         internal val left = FloatArray(px.size) { Float.MAX_VALUE }
+        /** Nobody should have to cross a divided road on foot at the end: the far half of the road counts as some hundred metres more. */
+        private fun far(e: Hit) = if (mode == Mode.WALK) 0f else (e.off - ends[0].off) * 8
         init {
             val heap = Heap()
-            for (e in ends) { val p = start(e.half); val t = seconds(e.half, mode) * e.along / length(e.half); if (t < left[p]) { left[p] = t; heap.add(t, p) } }
+            for (e in ends) { val p = start(e.half); val t = far(e) + seconds(e.half, mode) * e.along / length(e.half); if (t < left[p]) { left[p] = t; heap.add(t, p) } }
             while (heap.size > 0) {
                 val t = heap.time(); val p = heap.take()
                 if (t > left[p]) continue
@@ -262,7 +264,7 @@ class Net private constructor(
             for (s in starts) {
                 if (s.off > nearest + 25) break
                 val late = (s.off - nearest) / 1.5f
-                for (e in ends) if (e.half == s.half && e.along >= s.along) { val t = late + seconds(s.half, mode) * (e.along - s.along) / length(s.half); if (t < goal) { goal = t; last = e; via = -1; began[-1] = s } }
+                for (e in ends) if (e.half == s.half && e.along >= s.along) { val t = late + far(e) + seconds(s.half, mode) * (e.along - s.along) / length(s.half); if (t < goal) { goal = t; last = e; via = -1; began[-1] = s } }
                 val t = late + seconds(s.half, mode) * (1 - s.along / length(s.half)); val more = left[end(s.half)]
                 if (more == Float.MAX_VALUE || t >= best[s.half]) continue
                 best[s.half] = t; began[s.half] = s; heap.add(t + more, s.half)
@@ -274,7 +276,7 @@ class Net private constructor(
                 for (k in leaving(end(h))) {
                     if (!allowed(h, k, mode)) continue
                     val t = best[h] + wait(h, k)
-                    for (e in ends) if (e.half == k) { val g = t + seconds(k, mode) * e.along / length(k); if (g < goal) { goal = g; last = e; via = h } }
+                    for (e in ends) if (e.half == k) { val g = t + far(e) + seconds(k, mode) * e.along / length(k); if (g < goal) { goal = g; last = e; via = h } }
                     val more = left[end(k)]
                     if (more == Float.MAX_VALUE) continue
                     val n = t + seconds(k, mode)

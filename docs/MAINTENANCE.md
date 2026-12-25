@@ -2,13 +2,13 @@
 
 ## Publish a new version
 
-1. In `app/build.gradle.kts` raise `versionCode` by one and set `versionName`.
+1. In `app/build.gradle.kts` **and** `watch/build.gradle.kts` raise `versionCode` by one and set the same `versionName`. If the message between the two changes, raise `VERSION` in `Glance.kt`; then an old watch app asks for an update instead of showing nonsense.
 2. Push. Wait until the workflow **App** is green.
 3. Run `python tools/release.py` to see what would be published, then `python tools/release.py --publish`. It takes the tested app of that run, not a new build, and refuses if any test failed.
 4. In the folder `site/`, commit and push `assets/release.json`.
 5. Look at the landing page: version, size and date must be the new ones.
 
-People get no automatic update. They download the app again from the landing page; it installs over the old one and keeps their data.
+People get no automatic update. They download the app again from the landing page; it installs over the old one and keeps their data. The watch app is renewed with `tools/watch.ps1` (`docs/WATCH.md`).
 
 ## Venues
 

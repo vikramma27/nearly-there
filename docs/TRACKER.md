@@ -47,6 +47,26 @@ Firebase project: `nearly-there-app`, Realtime Database in Singapore, guest and 
 | R12 | Favourites and history on phone | Should | yes | no |
 | R13 | Travel modes | Should | yes | no |
 
+## Version 1.1: own directions and the watch (owner's order of 25 December 2026)
+
+| ID | What | Built | Tested |
+|---|---|---|---|
+| N1 | Road file with every street, heights, names, one-way roads, forbidden turns | yes | no |
+| N2 | The way as signs; "up or below" at every flyover and underpass fork | yes | no |
+| N3 | Following the drive, noticing a wrong road, new way at once, without false alarms | yes | no |
+| N4 | Telling the flyover from the road below by air pressure; silence while unsure | yes | no |
+| N5 | 3D night city from behind the person: flyovers on pillars, glowing way, opening flight | yes | no |
+| N6 | Sign card, voice in English and Tamil, notification, whole way, both people's times | yes | no |
+| N7 | Runs on with the screen off or another screen open; Stop sharing stays one tap away | yes | no |
+| N8 | Real drives over three real flyovers, both ways | - | owner |
+| W1 | Watch app: every stage of the meetup, two lights around the edge | yes | no |
+| W2 | The way ahead in 3D on the wrist, next sign, distance | yes | no |
+| W3 | Buzz with its own feel for left, right, up, below | yes | no |
+| W4 | Live from the phone within seconds; says when the phone is out of reach | yes | no |
+| W5 | Stop sharing, I'm here, voice and end of directions from the wrist; cannot start sharing | yes | no |
+| W6 | Dim screen saves battery; lights up before a turn | yes | no |
+| W7 | On the owner's Galaxy Watch 7 over Bluetooth | - | owner |
+
 ## Edge cases
 
 | ID | What | Designed | Tested |

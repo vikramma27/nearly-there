@@ -22,6 +22,7 @@ import androidx.core.content.edit
 import androidx.wear.ongoing.OngoingActivity
 import androidx.wear.ongoing.Status
 import app.nearlythere.engine.*
+import app.nearlythere.look.R as Look
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.MessageEvent
@@ -106,7 +107,7 @@ class Wake : WearableListenerService() {
             val m = NotificationManagerCompat.from(app); val c = app.line.words()
             if (!m.areNotificationsEnabled()) return
             app.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, c.getString(R.string.channel), NotificationManager.IMPORTANCE_DEFAULT))
-            val open = PendingIntent.getActivity(app, 0, Intent(app, WatchActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT); val icon = app.nearlythere.look.R.drawable.ic_stat; val text = c.getString(R.string.on_the_way)
+            val open = PendingIntent.getActivity(app, 0, Intent(app, WatchActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT); val icon = Look.drawable.ic_stat; val text = c.getString(R.string.on_the_way)
             // Should the phone go silent, the note goes away by itself after the longest possible meetup.
             val n = NotificationCompat.Builder(app, CHANNEL).setSmallIcon(icon).setContentTitle(c.getString(R.string.app_name)).setContentText(text).setContentIntent(open).setOngoing(true).setCategory(NotificationCompat.CATEGORY_NAVIGATION).setTimeoutAfter(Times.LIFE + Times.EXTENSION)
             OngoingActivity.Builder(app, ID, n).setStaticIcon(icon).setTouchIntent(open).setStatus(Status.Builder().addTemplate(text).build()).build().apply(app)

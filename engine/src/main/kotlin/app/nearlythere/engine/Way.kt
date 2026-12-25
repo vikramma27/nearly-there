@@ -108,23 +108,46 @@ class Way internal constructor(val net: Net, val mode: Mode, val halves: List<In
         add(arrival())
     }
 
+    /**
+     * A way from here that leads up onto a flyover, or down into an underpass, within 300 metres. Ramps often begin with a few metres of plain road and part
+     * once more, so what counts is where a road can lead, not only where it leads when one goes straight on.
+     */
+    private fun leads(h: Int, to: Int): Path? {
+        val todo = ArrayDeque<Pair<List<Int>, Float>>(); todo += listOf(h) to 0f; var tries = 0
+        while (todo.isNotEmpty() && tries++ < 60) {
+            val (way, m) = todo.removeFirst(); val l = way.last()
+            if (net.level(l) * to > 0) { val p = Path(way.dropLast(1) + net.ahead(l, 460f - m, mode)); if (if (to > 0) p.up else p.down) return p else continue }
+            val next = m + net.length(l)
+            if (next > SOON) continue
+            val from = net.arriving(l, 15f)
+            for (k in net.leaving(net.end(l))) if (k != l xor 1 && k !in way && net.allowed(l, k, mode) && abs(turn(from, net.leavingAt(k, 15f))) <= 50) todo += way + k to next
+        }
+        return null
+    }
+
     private fun choice(at: Float, h: Int, k: Int, i: Int, mine: Path, angle: Float, back: Float, others: List<Path>): Sign? {
         val signal = net.signal(net.end(h))
         if (abs(angle) < 50) {
             // Two roads that run on side by side, one of them above or below the other: this is where people go wrong.
-            for (o in others) {
-                val a = turn(back, o.angle)
-                if (abs(a) > 45 || abs(a - angle) > 40) continue
-                val first = o.halves[0]
-                val gap = mine.track.at(150f).let { m -> o.track.at(150f).let { hypot(m.x - it.x, m.y - it.y) } }
-                if (!net.big(first) && !net.slip(first) && gap > 45) continue
-                val kind = when { mine.up && !o.up -> Sign.Kind.UP; o.up && !mine.up -> Sign.Kind.BELOW; mine.down && !o.down -> Sign.Kind.DOWN; o.down && !mine.down -> Sign.Kind.OVER; else -> null } ?: continue
+            for (straight in others) {
+                if (abs(turn(back, straight.angle)) > 75) continue
+                val first = straight.halves[0]
+                val (kind, o) = when {
+                    mine.up -> if (straight.up) null else Sign.Kind.UP to straight
+                    mine.down -> if (straight.down) null else Sign.Kind.DOWN to straight
+                    else -> leads(first, 1)?.let { Sign.Kind.BELOW to it } ?: leads(first, -1)?.let { Sign.Kind.OVER to it }
+                } ?: continue
+                val gap = mine.track.at(150f).let { m -> o.track.at(150f).let { hypot(m.x - it.x, m.y - it.y) } }; val a = turn(back, o.angle)
+                // Roads that run on side by side are easily mistaken. Where they part at once, a side street is not, unless it leaves almost straight ahead.
+                if (gap > 45 && (abs(a) > 45 || abs(a - angle) > if (net.big(first) || net.slip(first)) 40 else 28)) continue
                 val above = if (kind == Sign.Kind.UP || kind == Sign.Kind.OVER) mine else o
                 return Sign(at, kind, nameAfter(i + 1), if (beside(mine, o) > 0) Side.RIGHT else Side.LEFT, signal = signal, wrong = o.halves, flyover = above.halves.firstNotNullOfOrNull { flyover(it).ifEmpty { null } } ?: "")
             }
         }
         if (others.isEmpty()) return null
         val name = nameAfter(i + 1)
+        // Over to the other half of a divided road, and back.
+        if (abs(angle) > 100 && net.length(k) < 35 && abs(turn(back, mine.track.at(45f).heading)) > 155) return Sign(at, Sign.Kind.U_TURN, name, signal = signal)
         if (abs(angle) >= 50) return Sign(at, when { angle > 125 -> Sign.Kind.SHARP_RIGHT; angle > 0 -> Sign.Kind.RIGHT; angle < -125 -> Sign.Kind.SHARP_LEFT; else -> Sign.Kind.LEFT }, name, signal = signal)
         // Going on as before needs no words, unless another road looks just as straight.
         val rival = others.filter { abs(turn(back, it.angle)) < 45 }.minByOrNull { abs(turn(back, it.angle)) } ?: return if (abs(angle) > 30 && others.any { abs(turn(back, it.angle)) < 60 }) slight(at, angle, name, signal) else null
@@ -171,9 +194,13 @@ class Way internal constructor(val net: Net, val mode: Mode, val halves: List<In
         val out = ArrayList<Sign>()
         for (s in all) {
             val l = out.lastOrNull()
-            if (l != null && s.at - l.at < 35) {
+            // A ramp that parts once more after a few metres: first keep to one side, then go up. The flyover itself is said only once.
+            if (l != null && s.kind == l.kind && s.kind.levels && s.at - l.at < 60) out[out.size - 1] = l.copy(kind = if (l.side == Side.RIGHT) Sign.Kind.KEEP_RIGHT else Sign.Kind.KEEP_LEFT)
+            else if (l != null && s.at - l.at < 35) {
                 val right = setOf(Sign.Kind.RIGHT, Sign.Kind.SHARP_RIGHT); val left = setOf(Sign.Kind.LEFT, Sign.Kind.SHARP_LEFT)
                 if (l.kind in right && s.kind in right || l.kind in left && s.kind in left) { val a = turn(track.at(maxOf(0f, l.at - 12)).heading, track.at(minOf(long, s.at + 12)).heading); if (abs(a) > 145) { out[out.size - 1] = l.copy(kind = Sign.Kind.U_TURN, name = s.name); continue } }
+                // What follows on the other half of the road belongs to the U-turn.
+                if (l.kind == Sign.Kind.U_TURN && (s.kind in right || s.kind in left)) continue
                 // A small "keep left" right after a turn only confuses.
                 if (s.kind == Sign.Kind.KEEP_LEFT || s.kind == Sign.Kind.KEEP_RIGHT) continue
             }

@@ -75,17 +75,20 @@ class Drive(private val goal: Net.Goal, start: Way) {
 
         val was = at
         val own = beside(way.track, x, y, at - 40, at + maxOf(90f, speed * dt * 1.8f + 60))
-        val limit = (f.accuracy * 1.3f).coerceIn(22f, 45f)
+        // Someone who drives in another direction than the way has left it. Someone beside it in the same direction may only have a bad position,
+        // so that has to be clearer. Positions in a city are easily off by fifteen metres for half a minute.
+        val aside = going?.takeIf { speed > 2.5f }?.let { abs(turn(it, own.heading)) } ?: 0f
+        val limit = if (aside in 40f..130f) (f.accuracy * 1.3f).coerceIn(20f, 45f) else (f.accuracy * 2.4f).coerceIn(26f, 60f)
         val wrong = other?.let { t -> Beside.of(FloatArray(2 * t.x.size) { if (it and 1 == 0) t.x[it / 2] else t.y[it / 2] }, x, y) }
         val s = fork
-        val onOther = wrong != null && s != null && wrong.along > 20 && wrong.off + maxOf(7f, f.accuracy * .4f) < own.off
-        if (own.off > limit || onOther) missed++ else { missed = 0; lost = false; at = if (own.along > at || at - own.along > 25) own.along else at }
-        if (own.off > 2.5f * limit) missed++
+        val onOther = wrong != null && s != null && wrong.along > 20 && own.off > maxOf(14f, f.accuracy * 1.7f) && own.off - wrong.off > maxOf(7f, f.accuracy * .8f)
+        if (own.off > limit || onOther || aside > 130) missed++ else { missed = 0; lost = false; at = if (own.along > at || at - own.along > 25) own.along else at }
+        if (own.off > 90) missed++
 
         for (g in way.signs) if (g.wrong.isNotEmpty() && was <= g.at && at > g.at) { fork = g; forkAt = f.at; other = way.net.track(g.wrong).let { it.cut(0f, minOf(it.long, 450f)) }; felt = 0; sure = false }
         val feeling = feel(f.at)
         if (s != null && at - s.at > 460) { fork = null; other = null }
-        if (wrong != null && missed == 0 && wrong.off > own.off + maxOf(10f, f.accuracy * .6f)) sure = true
+        if (wrong != null && missed == 0 && wrong.off > own.off + maxOf(12f, f.accuracy * 1.4f)) sure = true
 
         if (missed >= 3 || feeling) {
             if (f.at - renewed < 4_000 && !feeling) return News.NONE
@@ -93,7 +96,9 @@ class Drive(private val goal: Net.Goal, start: Way) {
             val on = if ((onOther || feeling) && s != null && wrong != null) under(s.wrong, wrong.along) else null
             val new = goal.way(f.spot, going, on)
             renewed = f.at; missed = 0
-            if (new == null || on == null && new.halves.firstOrNull() == way.half(at) && own.off <= limit) { lost = new == null; return News.NONE }
+            // The best way from here still begins on the road of the old one: then nothing was left.
+            val same = new != null && on == null && way.index(at).let { i -> new.halves[0] in way.halves.subList(maxOf(0, i - 1), minOf(way.halves.size, i + 3)) }
+            if (new == null || same) { lost = new == null; if (same) at = maxOf(at, own.along); return News.NONE }
             mistake = s.takeIf { on != null }
             way = new; at = 0f; fork = null; other = null; felt = 0; sure = on != null; lost = false
             return News.NEW_WAY
@@ -155,11 +160,12 @@ class Caller {
         val s = n.sign ?: return null
         val walking = w.mode == Mode.WALK; val v = maxOf(n.speed, if (walking) 1.2f else 5f)
         val now = if (walking) 10f else maxOf(20f, v * 3.5f); val near = if (walking) 45f else (v * 16).coerceIn(90f, 350f)
-        val stage = when { n.gap <= now -> Call.Stage.NOW; n.gap <= near -> Call.Stage.NEAR; !walking && n.gap in 550f..850f && (s.kind.levels || v > 11) -> Call.Stage.FAR; else -> return null }
+        val stage = when { n.gap <= now -> Call.Stage.NOW; n.gap <= near -> Call.Stage.NEAR; !walking && n.gap in 550f..850f && (s.kind.levels || n.then?.let { it.kind.levels && it.at - s.at < 60 } == true || v > 11) -> Call.Stage.FAR; else -> return null }
         if (s to stage in said) return null
         // Someone who has just heard "in 90 metres" does not need "now" two seconds later.
         said += s to Call.Stage.FAR; if (stage != Call.Stage.FAR) said += s to Call.Stage.NEAR; said += s to stage
-        return Call(s, stage, round(n.gap), n.then?.takeIf { stage != Call.Stage.FAR && it.at - s.at < maxOf(60f, v * 6) })
+        // From far away only a flyover right behind the first sign is worth a second sentence.
+        return Call(s, stage, round(n.gap), n.then?.takeIf { if (stage == Call.Stage.FAR) it.kind.levels && it.at - s.at < 60 else it.at - s.at < maxOf(60f, v * 6) })
     }
 
     companion object { fun round(m: Float): Int = when { m >= 1000 -> (m / 100).roundToInt() * 100; m >= 250 -> (m / 50).roundToInt() * 50; m >= 30 -> (m / 10).roundToInt() * 10; else -> maxOf(10, (m / 5).roundToInt() * 5) } }

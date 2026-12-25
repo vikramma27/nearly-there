@@ -1,6 +1,7 @@
 """Builds the file for the app's own directions: every bend, name and level of the roads, cut into squares, so that a phone only opens the ones around its trip.
 
-It holds the same roads as roads-all.ntr, from the same extract. Nothing in it is guessed: what the map does not know is left out.
+It holds the same roads as roads-all.ntr, from the same extract, and the service roads that run from one of them to another beside a big road:
+a driver at a flyover has to be told about them. Nothing in it is guessed: what the map does not know is left out.
 
 File, little-endian, each square packed by itself (raw deflate):
   "NTG1", u32 squares, then for each: i16 row, i16 column (0.1 degree), u32 offset from the start of the file, u32 packed length, u32 open length
@@ -68,8 +69,23 @@ def whole(p):
     return round(p[0] * 1e5), round(p[1] * 1e5)
 
 
+def beside_big(maybe, ways):
+    """Of all service roads those with both ends on known roads, one of them big. Car parks, yards and drives to a house do not come through this."""
+    known, big = set(), set()
+    for _, k, ids, *_ in ways:
+        known.update(ids)
+        if k & 15 <= 3:
+            big.update(ids)
+    out = []
+    for w, points in maybe:
+        a, b = w[2][0], w[2][-1]
+        if a != b and a in known and b in known and (a in big or b in big) and sum(metres(p, q) for p, q in zip(points, points[1:])) >= 60:
+            out.append(w)
+    return out
+
+
 def gather(src):
-    ways, uses, where, signals, bans = [], collections.Counter(), {}, set(), []
+    ways, uses, where, signals, bans, maybe = [], collections.Counter(), {}, set(), [], []
     for o in osmium.FileProcessor(src).with_locations():
         if o.is_node():
             if o.tags.get("highway") == "traffic_signals":
@@ -88,6 +104,11 @@ def gather(src):
             continue
         t = {x.k: x.v for x in o.tags}
         k = kind_of(t, "all")
+        service = t.get("highway") == "service" and not t.get("service") and t.get("access") not in ("no", "private", "customers", "permit")
+        if service:
+            # As a small street, which it is for a driver, so that all rules for one-way roads hold; then with its own class.
+            k = kind_of({**t, "highway": "residential"}, "all")
+            k = k and (k[0] - CLASSES.index("residential") + CLASSES.index("service"), k[1])
         if k is None:
             continue
         refs = [(n.ref, n.lat, n.lon) for n in o.nodes if n.location.valid()]
@@ -97,9 +118,6 @@ def gather(src):
             refs.reverse()
         for r in refs:
             where[r[0]] = (r[1], r[2])
-            uses[r[0]] += 1
-        uses[refs[0][0]] += 1
-        uses[refs[-1][0]] += 1
         h = t["highway"]
         up, down = t.get("bridge", "no") != "no", t.get("tunnel", "no") not in ("no", "building_passage")
         layer = int(t["layer"]) if re.fullmatch(r"-?\d", t.get("layer", "")) else 0
@@ -111,8 +129,18 @@ def gather(src):
             name, tamil = "", name
         fly = plain(t.get("bridge:name:en") or t.get("bridge:name")) if up else ""
         text = "\t".join((name, tamil, plain(t.get("ref")).split(";")[0], fly))
-        ways.append((o.id, k[0] | (128 if h.endswith("_link") else 0), [r[0] for r in refs],
+        one = ((o.id, k[0] | (128 if h.endswith("_link") else 0), [r[0] for r in refs],
                      max(-3, min(4, level)) + 3 | (8 if t.get("junction") in ("roundabout", "circular") else 0) | (16 if down else 0) | min(lanes, 7) << 5, text if text.strip() else ""))
+        if service:
+            maybe.append((one, [where[r[0]] for r in refs]))
+        else:
+            ways.append(one)
+    more_ways = beside_big(maybe, ways)
+    print(f"service roads beside big roads: {len(more_ways):,} of {len(maybe):,}")
+    ways += more_ways
+    for w in ways:
+        uses.update(w[2])
+        uses.update((w[2][0], w[2][-1]))
 
     joints = [i for i, n in uses.items() if n > 1]
     joints.sort(key=lambda i: (int(where[i][0] * 20), int(where[i][1] * 20), where[i]))
