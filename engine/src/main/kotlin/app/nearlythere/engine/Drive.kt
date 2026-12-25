@@ -27,7 +27,7 @@ class Air {
     private val at = LongArray(256); private val value = FloatArray(256); private var n = 0
     private var smooth = 0f; private var before = 0L
 
-    fun take(hectopascal: Float, time: Long) {
+    @Synchronized fun take(hectopascal: Float, time: Long) {
         if (!hectopascal.isFinite() || hectopascal !in 300f..1100f || time <= before) return
         smooth = if (n == 0 || time - before > 5_000) hectopascal else smooth + (hectopascal - smooth) * ((time - before) / 1_500f).coerceAtMost(1f)
         before = time
@@ -37,7 +37,7 @@ class Air {
     }
 
     /** Metres climbed since then. Null when nothing was measured at that time. */
-    fun climbed(since: Long, now: Long): Float? {
+    @Synchronized fun climbed(since: Long, now: Long): Float? {
         if (n == 0 || now - before > 3_000) return null
         var best = -1; var off = 2_000L
         for (i in maxOf(0, n - at.size) until n) { val d = abs(at[i % at.size] - since); if (d < off) { off = d; best = i % at.size } }

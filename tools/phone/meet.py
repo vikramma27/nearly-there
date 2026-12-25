@@ -246,14 +246,14 @@ def guest():
     p.see("It's settled")
     v = f.meetup()["venue"]
     if MAPS in p.sh("pm list packages -e"):
-        p.tap("Show me the way")
+        p.tap("Open my maps app")
         wait("the maps app in front", lambda: MAPS in p.sh("dumpsys activity activities | grep -E 'ResumedActivity'"))
         print("    handed over:", p.sh("dumpsys activity activities | grep -m1 -oE 'dat=(google.navigation|geo):[^ ]*'").strip())
         p.picture("4-maps")
         ok("the way is handed over to the maps app")
         p.sh("pm disable-user --user 0 " + MAPS)
         p.see("It's settled")
-    p.tap("Show me the way")
+    p.tap("Open my maps app")
     p.see("%.6f,%.6f" % (v["lat"], v["lon"]))
     p.picture("4-no-maps")
     ok("no maps app: the exact spot of the database is shown to copy, to 6 decimals")

@@ -50,7 +50,7 @@ class Where(private val c: Context) {
                 if ((0 until rank).any { at - last[it] < 15_000 }) return
                 if (use.isNotEmpty()) last[rank] = at
                 @Suppress("DEPRECATION") val mock = if (Build.VERSION.SDK_INT >= 31) x.isMock else x.isFromMockProvider
-                if (x.latitude in -90.0..90.0 && x.longitude in -180.0..180.0) trySend(Fix(Spot(x.latitude, x.longitude), if (x.hasAccuracy()) x.accuracy else 50f, at, mock))
+                if (x.latitude in -90.0..90.0 && x.longitude in -180.0..180.0) trySend(Fix(Spot(x.latitude, x.longitude), if (x.hasAccuracy()) x.accuracy else 50f, at, mock, if (x.hasSpeed()) x.speed else null, if (x.hasBearing()) x.bearing else null))
             }
             override fun onProviderEnabled(p: String) {}
             override fun onProviderDisabled(p: String) {}

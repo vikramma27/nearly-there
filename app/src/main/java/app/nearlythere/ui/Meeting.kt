@@ -372,16 +372,32 @@ private fun Settled(nt: NearlyThere, o: Session.State.Open, title: String, back:
 
 /** Hands the way over to a maps app, always with the one spot that both phones hold. */
 @Composable
-private fun Navigate(nt: NearlyThere, o: Session.State.Open) {
-    val c = LocalContext.current; val p = o.m.venue!!; val say = LocalSay.current; val copied = stringResource(R.string.copied)
-    var none by remember { mutableStateOf(false) }
-    fun open(u: String) = try { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))); true } catch (e: ActivityNotFoundException) { false }
+private fun Navigate(nt: NearlyThere, o: Session.State.Open, first: Boolean = false) {
+    val c = LocalContext.current; val a = LocalActivity.current!!; val p = o.m.venue!!; val say = LocalSay.current; val copied = stringResource(R.string.copied); val mode = o.mine?.mode ?: Mode.TWO_WHEELER
+    var none by remember { mutableStateOf(false) }; var warn by remember { mutableStateOf(false) }; var inexact by remember { mutableStateOf(false) }
     val address by produceState<String?>(null) { value = nt.data.venues.await().firstOrNull { it.id == p.id }?.address }
-    Quiet(stringResource(R.string.navigate), pic = R.drawable.i_go) {
-        val m = when (o.mine?.mode) { Mode.CAR -> "d"; Mode.WALK -> "w"; Mode.TRANSIT -> null; else -> "l" }
-        none = !((m != null && open("google.navigation:q=${p.spot.text()}&mode=$m")) || open("geo:${p.spot.text()}?q=${p.spot.text()}(${Uri.encode(p.name)})"))
+    val guiding by nt.guide.state.collectAsState()
+    fun start() { inexact = false; if (nt.guide.agreed) nt.guide.start(p, mode) else warn = true }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { if (nt.where.allowed == Where.Allowed.EXACT) start() else inexact = true }
+    // For buses and trains the app has no timetable, so that way stays with the maps app.
+    if (mode != Mode.TRANSIT) {
+        val go = { if (guiding !is Guide.State.Off) nt.guide.open.value = true else if (nt.where.allowed == Where.Allowed.EXACT) start() else ask.launch(LOCATION) }
+        val text = stringResource(if (guiding is Guide.State.Off) R.string.g_start else R.string.g_back)
+        if (first) Big(text, pic = R.drawable.i_go, onClick = go) else Quiet(text, pic = R.drawable.i_go, onClick = go)
+        if (inexact) Note(stringResource(R.string.g_exact), action = stringResource(R.string.open_settings)) { a.startActivity(settings(a)) }
+        Gap(8)
     }
+    Quiet(stringResource(R.string.navigate), pic = R.drawable.i_share) { none = !openMaps(c, p, mode) }
     if (none) { Note(listOfNotNull(stringResource(R.string.no_maps), p.name, address, p.spot.text()).joinToString("\n"), action = stringResource(R.string.copy)) { c.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(p.name, listOfNotNull(p.name, address, p.spot.text()).joinToString("\n"))); say(copied) } }
+    if (warn) AlertDialog({ warn = false }, { TextButton({ warn = false; nt.guide.agreed = true; nt.guide.start(p, mode) }) { Text(stringResource(R.string.g_trial_yes), style = type.labelLarge) } },
+        title = { Text(stringResource(R.string.g_trial_title), style = type.titleLarge) }, text = { Text(stringResource(R.string.g_trial), style = type.bodyLarge) })
+}
+
+/** Hands the way over to the person's own maps app. False when there is none. */
+fun openMaps(c: android.content.Context, p: Meetup.Place, mode: Mode): Boolean {
+    fun open(u: String) = try { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))); true } catch (e: ActivityNotFoundException) { false }
+    val m = when (mode) { Mode.CAR -> "d"; Mode.WALK -> "w"; Mode.TRANSIT -> null; else -> "l" }
+    return m != null && open("google.navigation:q=${p.spot.text()}&mode=$m") || open("geo:${p.spot.text()}?q=${p.spot.text()}(${Uri.encode(p.name)})")
 }
 
 /** How the friend is doing, in one sentence. */
@@ -441,8 +457,8 @@ private fun Trip(nt: NearlyThere, o: Session.State.Open, title: String, back: ()
             Gap(8)
             Big(stringResource(R.string.stop_sharing), pic = R.drawable.i_stop, danger = true) { nt.session.stop() }
             Small(stringResource(R.string.sharing_now, name), Modifier.padding(top = 6.dp))
+            Gap(8); Navigate(nt, o, first = true)
             Gap(8); Quiet(stringResource(R.string.im_here), pic = R.drawable.i_check) { nt.session.arrived() }
-            Gap(8); Navigate(nt, o)
         } else if (here) { Note(stringResource(R.string.you_are_here, name), pic = R.drawable.i_check) }
         else {
             Note(stringResource(if (o.mine?.trip == app.nearlythere.engine.Trip.NO_PERMISSION) R.string.no_permission_now else R.string.paused, name), pic = R.drawable.i_stop)

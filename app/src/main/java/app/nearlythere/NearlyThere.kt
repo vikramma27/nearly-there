@@ -13,6 +13,7 @@ class NearlyThere : Application() {
     val cloud by lazy { Cloud(this) }
     val where by lazy { Where(this) }
     val notices by lazy { Notices(this) }
+    val guide by lazy { Guide(this) }
     val session by lazy {
         Session(this).also { s -> CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch { s.said.collect { if (!visible) notices.say(it) } } }
     }

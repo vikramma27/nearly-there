@@ -54,7 +54,7 @@ private fun LatLng.spot() = Spot(latitude.coerceIn(-90.0, 90.0), longitude.coerc
 private fun Spot.latLng() = LatLng(lat, lon)
 
 /** A round badge with the first letter of the name, or the app's bubble for the place. Drawn once for each look. */
-private fun badge(c: Context, p: Pin): Bitmap {
+internal fun badge(c: Context, p: Pin): Bitmap {
     val d = c.resources.displayMetrics.density; val size = (46 * d).toInt()
     val b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888); val k = Canvas(b)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); setShadowLayer(3 * d, 0f, d, 0x66000000) }

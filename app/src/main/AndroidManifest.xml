@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
+    <!-- Android 11 hides other apps, also the one that lends its voice. -->
+    <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
+
     <application
         android:name=".NearlyThere"
         android:allowBackup="false"
@@ -44,5 +47,6 @@
             </intent-filter>
         </activity>
         <service android:name=".TripService" android:exported="false" android:foregroundServiceType="location" />
+        <service android:name=".GuideService" android:exported="false" android:foregroundServiceType="location" />
     </application>
 </manifest>
