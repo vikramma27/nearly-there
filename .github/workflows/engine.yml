@@ -1,0 +1,33 @@
+# The rules of the app without a phone: travel times, ranking, trip, invites, search, hours. Takes about a minute.
+name: Engine tests
+
+on:
+  push:
+    paths: ["engine/**", "*.gradle.kts", "gradle.properties", ".github/workflows/engine.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v5
+        with: { gradle-version: "9.9.2" }
+      - run: gradle --console=plain :engine:test
+      - if: always()
+        run: |
+          python3 - <<'P' >> "$GITHUB_STEP_SUMMARY"
+          import glob, xml.etree.ElementTree as E
+          t = [E.parse(f).getroot() for f in glob.glob("engine/build/test-results/test/*.xml")]
+          print("tests", sum(int(x.get("tests")) for x in t), "failed", sum(int(x.get("failures")) + int(x.get("errors")) for x in t))
+          P
