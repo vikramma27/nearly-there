@@ -20,7 +20,7 @@ People get no automatic update. They download the app again from the landing pag
 
 ## The live map
 
-`app/src/main/assets/map.json` is the style of the night city: colours, widths of roads, which names are shown from which zoom. The streets themselves come from OpenFreeMap's `planet` tiles. Names use Latin letters only, because the map library cannot join Tamil ones.
+`app/src/main/assets/map.json` is the style of the night city: colours, widths of roads, which names are shown from which zoom. The streets themselves come from OpenFreeMap's `planet` tiles. The names are drawn by the app (`label` in `Maps.kt`), because the map library cannot join Tamil letters. A name in a style is an `icon-image` such as `S|Anna Salai`; the letter before the bar says how it looks: `S` street, `P` part of a city, `T` town, `W` water, `B` street in the 3D picture.
 
 ## Free limits
 

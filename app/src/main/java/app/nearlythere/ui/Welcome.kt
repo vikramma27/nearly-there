@@ -53,6 +53,7 @@ fun Welcome(nt: NearlyThere, invited: Boolean) {
         isError = tried && !nameOk, supportingText = if (tried && !nameOk) ({ Text(stringResource(R.string.name_needed)) }) else null,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { go() }),
     )
+    Spacer(Modifier.height(8.dp))
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(adult, role = Role.Checkbox) { adult = it }, verticalAlignment = Alignment.CenterVertically) {
         Checkbox(adult, null); Spacer(Modifier.width(12.dp)); Text(stringResource(R.string.adult_label), style = MaterialTheme.typography.bodyLarge)
     }
