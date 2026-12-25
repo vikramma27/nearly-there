@@ -1,5 +1,6 @@
 package app.nearlythere.engine
 
+import java.util.zip.CRC32
 import java.util.zip.Inflater
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -23,38 +24,54 @@ data class Name(val latin: String, val tamil: String, val number: String, val fl
 }
 
 /** The file with all bends, names and levels. Only the squares around a trip are opened. [read] gives a piece of the file. Written by tools/data/guide.py. */
-class NetFile(private val read: (offset: Int, length: Int) -> ByteArray) {
-    private class Square(val offset: Int, val packed: Int, val open: Int)
-    private val squares = HashMap<Long, Square>()
+class NetFile private constructor(private val squares: Map<Long, Square>, private val piece: (Square) -> ByteArray) {
+    /** A piece of the map, a tenth of a degree wide. [sum] is its checksum, where one is known. */
+    class Square(val row: Int, val column: Int, val offset: Int, val packed: Int, val open: Int, val sum: Int? = null)
 
-    init {
-        val head = read(0, 8)
-        if (String(head, 0, 4, Charsets.US_ASCII) != "NTG1") throw Roads.Companion.Broken("not a file for directions")
-        val n = u32(head, 4)
-        if (n !in 1..100_000) throw Roads.Companion.Broken("impossible size")
-        val all = read(8, 16 * n)
-        for (i in 0 until n) { val o = 16 * i; squares[key(i16(all, o), i16(all, o + 2))] = Square(u32(all, o + 4), u32(all, o + 8), u32(all, o + 12)) }
-    }
+    constructor(read: (offset: Int, length: Int) -> ByteArray) : this(squares(read(0, 8), "NTG1", 16) { read(8, it) }, { read(it.offset, it.packed) })
 
-    /** The roads around these spots, with a margin of about two kilometres. */
-    fun around(spots: List<Spot>, origin: Spot): Net {
+    /** The squares that directions around these spots need, with a margin of about two kilometres. */
+    fun needed(spots: List<Spot>): List<Square> {
         val wanted = LinkedHashSet<Long>()
         for (s in spots) for (dy in -1..1) for (dx in -1..1) wanted += key(floor((s.lat + dy * MARGIN) * 10).toInt(), floor((s.lon + dx * MARGIN) * 10).toInt())
+        return wanted.mapNotNull(squares::get)
+    }
+
+    /** A square as it lies in the file, still packed. */
+    fun packed(row: Int, column: Int): ByteArray? = squares[key(row, column)]?.let(piece)
+
+    /** The roads around these spots. */
+    fun around(spots: List<Spot>, origin: Spot): Net {
         val b = Net.Builder(origin)
-        for (k in wanted) squares[k]?.let { q ->
-            val out = ByteArray(q.open)
-            val z = Inflater(true)
-            try { z.setInput(read(q.offset, q.packed)); var n = 0; while (n < out.size) { val m = z.inflate(out, n, out.size - n); if (m <= 0) throw Roads.Companion.Broken("cut off"); n += m } } finally { z.end() }
-            b.add(out, (k shr 32).toInt(), k.toInt())
+        for (q in needed(spots)) {
+            val out = ByteArray(q.open); val z = Inflater(true); val packed = piece(q)
+            if (q.sum != null && q.sum != sum(packed)) throw Roads.Companion.Broken("damaged on the way")
+            try { z.setInput(packed); var n = 0; while (n < out.size) { val m = z.inflate(out, n, out.size - n); if (m <= 0) throw Roads.Companion.Broken("cut off"); n += m } } finally { z.end() }
+            b.add(out, q.row, q.column)
         }
         return b.build()
     }
 
-    private companion object {
-        const val MARGIN = 0.02
-        fun key(row: Int, column: Int) = (row.toLong() shl 32) or (column.toLong() and 0xFFFFFFFFL)
-        fun u32(b: ByteArray, i: Int) = (0..3).sumOf { (b[i + it].toInt() and 255) shl (8 * it) }
-        fun i16(b: ByteArray, i: Int) = ((b[i].toInt() and 255) or (b[i + 1].toInt() shl 8))
+    companion object {
+        private const val MARGIN = 0.02
+        private fun key(row: Int, column: Int) = (row.toLong() shl 32) or (column.toLong() and 0xFFFFFFFFL)
+        private fun u32(b: ByteArray, i: Int) = (0..3).sumOf { (b[i + it].toInt() and 255) shl (8 * it) }
+        private fun i16(b: ByteArray, i: Int) = ((b[i].toInt() and 255) or (b[i + 1].toInt() shl 8))
+        fun sum(b: ByteArray) = CRC32().apply { update(b) }.value.toInt()
+
+        private fun squares(head: ByteArray, name: String, size: Int, rest: (Int) -> ByteArray): Map<Long, Square> {
+            if (head.size < 8 || String(head, 0, 4, Charsets.US_ASCII) != name) throw Roads.Companion.Broken("not a file for directions")
+            val n = u32(head, 4)
+            if (n !in 1..100_000) throw Roads.Companion.Broken("impossible size")
+            val all = rest(size * n)
+            if (all.size < size * n) throw Roads.Companion.Broken("cut off")
+            val out = HashMap<Long, Square>(2 * n)
+            for (i in 0 until n) { val o = size * i; val q = Square(i16(all, o), i16(all, o + 2), u32(all, o + 4), u32(all, o + 8), u32(all, o + 12), if (size > 16) u32(all, o + 16) else null); out[key(q.row, q.column)] = q }
+            return out
+        }
+
+        /** The newest roads, of which only the list of squares is here. [piece] brings a square from wherever it is. Damaged ones are refused. */
+        fun live(index: ByteArray, piece: (Square) -> ByteArray) = NetFile(squares(index, "NTI1", 20) { index.copyOfRange(8, minOf(index.size, 8 + it)) }, piece)
     }
 }
 

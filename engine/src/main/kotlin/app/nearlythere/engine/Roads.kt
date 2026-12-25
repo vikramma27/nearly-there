@@ -11,8 +11,8 @@ data class Eta(val seconds: Int, val rough: Boolean = false) {
 
 /**
  * The roads of Tamil Nadu on the phone. No server is asked, so nobody learns where a trip starts and nothing can run out.
- * There is no live traffic: speeds are typical ones for each kind of road, with a short wait at every junction, which makes dense streets slower.
- * The file is written by tools/data/roads.py.
+ * Speeds are typical ones for each kind of road, with a short wait at every junction, which makes dense streets slower. On the way, [Pace] adds the real traffic.
+ * The file is renewed every two hours by data/roads.py in the repository nearly-there-app.
  */
 class Roads private constructor(
     private val lat: IntArray, private val lon: IntArray,

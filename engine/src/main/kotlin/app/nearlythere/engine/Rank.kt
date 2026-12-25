@@ -23,6 +23,8 @@ data class Suggestions(
  */
 object Rank {
     const val NEAR = 500.0; const val FAR = 60_000.0; const val MOST = 10
+    /** Places that only one old entry speaks for are shown when there are fewer good ones than this. */
+    const val ENOUGH = 5
     private const val GAP_WEIGHT = 0.6
 
     /** A checked place may take this much longer and still come first. */
@@ -30,7 +32,7 @@ object Rank {
 
     fun score(s: Suggestion) = s.longest + GAP_WEIGHT * s.gap - bonus(s.venue.trust)
 
-    fun suggest(roads: Roads?, a: Person, b: Person, venues: List<Venue>, wanted: Set<Category>): Suggestions {
+    fun suggest(roads: Roads?, a: Person, b: Person, venues: List<Venue>, wanted: Set<Category>, month: String): Suggestions {
         val apart = metres(a.start, b.start)
         val near = apart < NEAR; val far = apart > FAR
         fun mode(p: Person) = if (far && p.mode == Mode.WALK) Mode.TRANSIT else p.mode
@@ -42,9 +44,10 @@ object Rank {
         val direct = maxOf(time(ra, a, b.start).seconds, time(rb, b, a.start).seconds)
         val usual = if (near) 15 * 60 else maxOf(20 * 60, (direct * 0.75).toInt() + 10 * 60)
         val timed = some.map { Suggestion(it, time(ra, a, it.spot), time(rb, b, it.spot)) }.sortedWith(compareBy({ score(it) }, { it.venue.id }))
-        val first = timed.filter { it.longest <= usual }.take(MOST)
+        fun best(limit: Int): List<Suggestion> { val (good, old) = timed.filter { it.longest <= limit }.partition { it.venue.likely(month) }; return good.take(MOST) + old.take(maxOf(0, ENOUGH - good.size)) }
+        val first = best(usual)
         if (first.isNotEmpty()) return Suggestions(first, near = near, far = far, walkChanged = changed)
-        return Suggestions(timed.filter { it.longest <= usual * 2 }.take(MOST), true, near, far, changed)
+        return Suggestions(best(usual * 2), true, near, far, changed)
     }
 }
 
