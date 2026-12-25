@@ -23,7 +23,7 @@ data class Name(val latin: String, val tamil: String, val number: String, val fl
     companion object { val NONE = Name("", "", "", "") }
 }
 
-/** The file with all bends, names and levels. Only the squares around a trip are opened. [read] gives a piece of the file. Written by tools/data/guide.py. */
+/** The file with all bends, names and levels. Only the squares around a trip are opened. [read] gives a piece of the file. Written by data/guide.py in nearly-there-app. */
 class NetFile private constructor(private val squares: Map<Long, Square>, private val piece: (Square) -> ByteArray) {
     /** A piece of the map, a tenth of a degree wide. [sum] is its checksum, where one is known. */
     class Square(val row: Int, val column: Int, val offset: Int, val packed: Int, val open: Int, val sum: Int? = null)

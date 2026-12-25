@@ -7,7 +7,7 @@ Wish of the owner, 25 December 2026: "Mappls shows whether to take the highway a
 
 ## What the map data can carry
 
-Counted with `tools/data/forks.py` on the Tamil Nadu extract of 25 December 2026 (every place where a driver on a big road has two or more ways ahead within 45 degrees):
+Counted with `data/forks.py` (repository `nearly-there-app`) on the Tamil Nadu extract of 25 December 2026 (every place where a driver on a big road has two or more ways ahead within 45 degrees):
 
 | | Forks | One way goes up | One way goes down (underpass) | Up and beside less than 30 m apart |
 |---|---|---|---|---|

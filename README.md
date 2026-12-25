@@ -10,6 +10,7 @@ An Android app that helps two people in Tamil Nadu agree on a fair place to meet
 - How it is designed: [docs/PROPOSAL.md](docs/PROPOSAL.md)
 - What was decided and why: [docs/DECISIONS.md](docs/DECISIONS.md)
 - How it guides people at flyovers: [docs/GUIDANCE.md](docs/GUIDANCE.md)
+- How places and roads stay current: [data/README.md in nearly-there-app](https://github.com/vikramma27/nearly-there-app/tree/main/data)
 - The app for Galaxy Watch: [docs/WATCH.md](docs/WATCH.md)
 
 Everything is built and tested on GitHub Actions.

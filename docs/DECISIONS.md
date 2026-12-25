@@ -4,6 +4,12 @@ Newest first. "Owner" means the owner decided. "Proposed" needs the owner's appr
 
 | Date | Decision | By | Why |
 |---|---|---|---|
+| 25 Dec 2026 | Places and roads are renewed every two hours and fetched by the app itself. It shows their date, warns when they are old, and says when a settled place is no longer on the map | Owner | "having live data is the key for our meeting at midpoint app's main core idea to be relevant and latest so that must never be compromised" |
+| 25 Dec 2026 | The live data is made in the public repository, not in the code repository | Agent | Free minutes have no limit there, also after the code goes private |
+| 25 Dec 2026 | New data is published only after a comparison with the data before and after the app's own code has driven over it | Agent | Anyone can edit the map. A sudden loss of many places or roads must not reach anybody's phone |
+| 25 Dec 2026 | A second, independent list (Overture Maps) confirms places and removes those it knows to be closed. Places that only an old map entry knows come last and carry a warning | Agent | OpenStreetMap alone cannot say whether a place still exists |
+| 25 Dec 2026 | Whether a place is open today is looked up with one tap in the person's own maps app | Agent | Live opening hours and holidays are only in paid services |
+| 25 Dec 2026 | Arrival times follow the speed that is really driven. Jams further ahead stay unknown | Agent | Live traffic costs money or sends positions to another company. A free offer of TomTom needs the owner's decision |
 | 25 Dec 2026 | All regular screens and elements are redesigned before 1.1 is published | Owner | "You have not revamped that tasteful revamp for our gui and ui elements right so don't forget that before shipping" |
 | 25 Dec 2026 | When directions start on the phone, the watch opens them by itself, with switches for it in the phone's settings. Without a watch the app never mentions one | Owner | "currently google maps handle it right after clicking navigate it moves to watch and also lets controls in it's mobile app right that same behaviour is recommended, if no watch is detected and our app can behave as it is as normal as other apps does" |
 | 25 Dec 2026 | One road with a person at each end and the place between them shows how fair a place is, on every card and during the trip | Agent | Two bars had to be read and compared. A pin in the middle is understood at once |
@@ -31,7 +37,7 @@ Newest first. "Owner" means the owner decided. "Proposed" needs the owner's appr
 | 25 Dec 2026 | A restart, a killed app or a second phone never resumes sharing; the friend sees "stopped" and one tap starts it again | Agent | PRD E8 |
 | 25 Dec 2026 | Opening a place again also takes back the like of the person who opened it | Agent | Otherwise the same place would be settled again at once |
 | 25 Dec 2026 | Position comes from Android's own location service, not Google Play services | Agent | One dependency less, and it works on phones without Google |
-| 25 Dec 2026 | Venues checked online: an official page (own site, brand's shop finder, government, ticket seller) names this branch. 12 thin ones were left out by hand (`tools/data/checked.py`) | Agent | Fewer honest entries are better than padding. Salem and Tiruchirappalli stay below 35 |
+| 25 Dec 2026 | Venues checked online: an official page (own site, brand's shop finder, government, ticket seller) names this branch. 12 thin ones were left out by hand (`data/checked.py`) | Agent | Fewer honest entries are better than padding. Salem and Tiruchirappalli stay below 35 |
 | 25 Dec 2026 | A checked place may take 4 minutes longer and still come first, a visited one 7 minutes | Agent | Verified places first (PRD), without sending people far away |
 | 25 Dec 2026 | "Arrived" also needs slowing down below 4 m/s | Agent | Riding past at 36 km/h counted as arrived in a test |
 | 25 Dec 2026 | Speeds by road class plus a wait at every junction; two-wheelers may not use expressways | Agent | One speed per road was too slow between cities and too fast inside them. Not compared with real trips yet |
