@@ -2,6 +2,7 @@
 
 usage: python3 first.py app.apk picture_dir
 """
+import subprocess
 import sys
 import time
 
@@ -41,6 +42,20 @@ else:
     p.see("தொடரவும்")
     p.picture("welcome-tamil")
 print("ok: Tamil")
+
+# Someone who has the published version gets this one. The name and all settings must still be there.
+OLD = "https://github.com/vikramma27/nearly-there-app/releases/latest/download/nearly-there.apk"
+if subprocess.run(["curl", "-sfL", "-m", "120", "-o", "old.apk", OLD]).returncode == 0:
+    p.adb("uninstall", APP)
+    print("published version:", p.adb("install", "old.apk").strip())
+    old = p.sh(f"dumpsys package {APP} | grep -m1 versionName").strip()
+    p.start_as("Meena")
+    p.see("Hello, Meena")
+    said = p.adb("install", "-r", APK)
+    assert "Success" in said, said
+    p.open()
+    p.see("Hello, Meena")
+    print(f"ok: installed over the published one ({old} -> {p.sh(f'dumpsys package {APP} | grep -m1 versionName').strip()}), the name is still there")
 c = p.crash()
 if c:
     print("\n".join(c[:40]))

@@ -17,6 +17,12 @@ class MeetupTest {
         assertEquals(Choice.Agreed("n2"), m.choice("h")); assertEquals(Choice.Agreed("n2"), m.choice("g"))
     }
 
+    @Test fun `E31 names without signs that nobody sees`() {
+        assertEquals("Meena", Names.tidy("  \u202EMeena\u202C\n")); assertEquals("Meena K", Names.tidy("Meena\t\u200B K")); assertEquals("மீனா", Names.tidy("மீனா")); assertEquals("க்\u200Cஷ", Names.tidy("க்\u200Cஷ"))
+        for (n in listOf("", "   ", "\u200F", "\u200D\u200C", "\u3164", "\u2066\u2069", "\u2028", "\uFE0F")) assertEquals("", Names.tidy(n))
+        val long = Names.tidy("a".repeat(39) + "\uD83D\uDE00\uD83D\uDE00"); assertEquals("half an emoji is none", 39, long.length)
+    }
+
     @Test fun `damaged records are left out and never crash`() {
         assertNull(Meetup.read("id", null)); assertNull(Meetup.read("id", "text")); assertNull(Meetup.read("id", mapOf("host" to 5)))
         val m = Meetup.read("id", base + mapOf("people" to mapOf("h" to "?", "g" to mapOf("name" to 1)), "likes" to mapOf("h" to mapOf("n1" to mapOf("n" to "A", "lat" to 400, "lon" to 1))), "venue" to mapOf("n" to "A"), "closed" to mapOf("why" to "x")))!!

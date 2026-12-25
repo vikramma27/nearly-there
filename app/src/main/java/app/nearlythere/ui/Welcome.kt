@@ -21,6 +21,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.nearlythere.Me
+import app.nearlythere.engine.Names
 import app.nearlythere.NearlyThere
 import app.nearlythere.R
 
@@ -31,7 +32,7 @@ fun Welcome(nt: NearlyThere, invited: Boolean) {
     var name by rememberSaveable { mutableStateOf("") }
     var adult by rememberSaveable { mutableStateOf(false) }
     var tried by rememberSaveable { mutableStateOf(false) }
-    val nameOk = Me.tidy(name).isNotEmpty()
+    val nameOk = Names.tidy(name).isNotEmpty()
     fun go() { tried = true; if (nameOk && adult) nt.me.start(name) }
     // The first letter of the name lights up on the yellow dot while it is being typed.
     val letter = if (nameOk) firstLetter(name) else ""
@@ -59,7 +60,7 @@ fun Welcome(nt: NearlyThere, invited: Boolean) {
     Big(stringResource(R.string.go_on), onClick = ::go)
     Spacer(Modifier.height(8.dp))
     Quiet(stringResource(R.string.google_button), enabled = !doing.busy) {
-        if (!adult) tried = true else doing { nt.cloud.google(a)?.let { g -> Me.tidy(name).ifEmpty { Me.tidy(g) }.takeIf { it.isNotEmpty() }?.let(nt.me::start) ?: run { tried = true } } }
+        if (!adult) tried = true else doing { nt.cloud.google(a)?.let { g -> Names.tidy(name).ifEmpty { Names.tidy(g) }.takeIf { it.isNotEmpty() }?.let(nt.me::start) ?: run { tried = true } } }
     }
     Spacer(Modifier.height(16.dp))
     Text(stringResource(R.string.privacy_line), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

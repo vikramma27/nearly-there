@@ -2,8 +2,11 @@
 
 Update this file whenever something changes. A box is ticked only when its test has passed, with a link to the run.
 
-**Now:** the whole app is built. Engine and rules tests pass; whole meetups are being tried on GitHub's phones for the first time.
-**Next:** fix what those tests find, then publish the landing page and the APK.
+**Now:** version 1.0.0 is published (25 December 2026): [download](https://github.com/vikramma27/nearly-there-app/releases/latest), [page](https://vikramma27.github.io/nearly-there-app/). Version 1.1 with the app's own 3D directions and the Galaxy Watch app is being tested on the branch `guide`.
+**Next:** make every test of 1.1 pass, look at the pictures, publish it.
+
+**Runs behind the ticks for 1.0:** [phones](https://github.com/vikramma27/nearly-there/actions/runs/51799675976) (13 jobs on commit 7504695, the published file comes from this run), [engine](https://github.com/vikramma27/nearly-there/actions/runs/51795038311), [database rules](https://github.com/vikramma27/nearly-there/actions/workflows/rules.yml).
+In the tables: *phones* = tried on GitHub's Android phones, *engine* and *rules* = automatic tests of these parts, *owner* = needs a real phone.
 
 Firebase project: `nearly-there-app`, Realtime Database in Singapore, guest and Google sign-in on, guests deleted after 30 days, no analytics.
 **Last updated:** 25 December 2026
@@ -19,33 +22,33 @@ Firebase project: `nearly-there-app`, Realtime Database in Singapore, guest and 
 
 ## Phases
 
-- [ ] 0 Repos, signing, pipeline
-- [ ] 1 Venue data, road file, ranking
-- [ ] 2 Screen designs
-- [ ] 3 Sign-in, meetup, database rules
-- [ ] 4 Suggestions, likes, search
-- [ ] 5 Live trip and alerts
-- [ ] 6 Landing page and invite page
-- [ ] 7 Two real phones
-- [ ] 8 Release and handover
+- [x] 0 Repos, signing, pipeline
+- [x] 1 Venue data, road file, ranking
+- [x] 2 Screen designs
+- [x] 3 Sign-in, meetup, database rules
+- [x] 4 Suggestions, likes, search
+- [x] 5 Live trip and alerts
+- [x] 6 Landing page and invite page
+- [ ] 7 Two real phones (deferred by the owner; tried on two of GitHub's phones instead)
+- [ ] 8 Release and handover (1.0.0 is released; handover comes after 1.1)
 
 ## Requirements
 
 | ID | What | Priority | Built | Tested |
 |---|---|---|---|---|
-| R1 | Google or guest, upgrade later | Must | yes | no |
-| R2 | Create, invite, join, cancel, leave | Must | yes | no |
-| R3 | Eight categories | Must | yes | no |
-| R4 | Fair ranking | Must | yes | no |
-| R5 | Venue card | Must | yes | no |
-| R6 | Like, suggest, confirm, reopen | Must | yes | no |
-| R7 | Live map and Stop | Must | yes | no |
-| R8 | Alerts | Must | yes | no |
-| R9 | Navigation hand-off | Must | yes | no |
-| R10 | Delete account and data | Must | yes | no |
-| R11 | English, Tamil, Tanglish search | Should | yes | no |
-| R12 | Favourites and history on phone | Should | yes | no |
-| R13 | Travel modes | Should | yes | no |
+| R1 | Google or guest, upgrade later | Must | yes | phones: guest. Google sign-in: owner |
+| R2 | Create, invite, join, cancel, leave | Must | yes | phones, rules |
+| R3 | Eight categories | Must | yes | engine, phones |
+| R4 | Fair ranking | Must | yes | engine, phones |
+| R5 | Venue card | Must | yes | phones |
+| R6 | Like, suggest, confirm, reopen | Must | yes | phones, rules |
+| R7 | Live map and Stop | Must | yes | phones |
+| R8 | Alerts | Must | yes | phones, engine |
+| R9 | Navigation hand-off | Must | yes | phones |
+| R10 | Delete account and data | Must | yes | phones, rules |
+| R11 | English, Tamil, Tanglish search | Should | yes | engine, phones |
+| R12 | Favourites and history on phone | Should | yes | phones: history. Favourites: no |
+| R13 | Travel modes | Should | yes | engine, phones |
 
 ## Version 1.1: own directions and the watch (owner's order of 25 December 2026)
 
@@ -71,54 +74,54 @@ Firebase project: `nearly-there-app`, Realtime Database in Singapore, guest and 
 
 | ID | What | Designed | Tested |
 |---|---|---|---|
-| E1 | Location denied | yes | no |
-| E2 | Approximate location only | yes | no |
-| E3 | Permission revoked mid-trip | yes | no |
-| E4 | GPS off, weak or jumping | yes | no |
-| E5 | Mock location | yes | no |
-| E6 | Offline mid-trip | yes | no |
-| E7 | App killed or battery saver | yes | no |
-| E8 | Process death, reboot, update | yes | no |
-| E9 | Notifications denied | yes | no |
-| E10 | Wrong device clock | yes | no |
-| E11 | Link opened without the app | yes | no |
-| E12 | Third person, expired, reused, invalid link | yes | no |
-| E13 | Host cancels or someone leaves | yes | no |
-| E14 | Own link, or two devices | yes | no |
-| E15 | Guest never joins | yes | no |
-| E16 | Starts under 500 m apart | yes | no |
-| E17 | Starts over 60 km apart | yes | no |
-| E18 | No venues found | yes | no |
-| E19 | Both like different venues | yes | no |
-| E20 | Simultaneous likes or confirms | yes | no |
-| E21 | Venue closed or hours unknown | yes | no |
-| E22 | Across water or rail | yes | no |
-| E23 | Routing or venue service down | yes | no |
-| E24 | Connection cap reached | yes | no |
-| E25 | Expires mid-trip | yes | no |
-| E26 | No maps app | yes | no |
-| E27 | Large font, TalkBack, dark, Tamil | yes | no |
+| E1 | Location denied | yes | phones |
+| E2 | Approximate location only | yes | engine only |
+| E3 | Permission revoked mid-trip | yes | engine only |
+| E4 | GPS off, weak or jumping | yes | phones, engine |
+| E5 | Mock location | yes | phones, engine |
+| E6 | Offline mid-trip | yes | phones |
+| E7 | App killed or battery saver | yes | phones: app killed. Battery saver: owner |
+| E8 | Process death, reboot, update | yes | phones: restart. Reboot and update: no |
+| E9 | Notifications denied | yes | phones |
+| E10 | Wrong device clock | yes | phones |
+| E11 | Link opened without the app | yes | page is live; checked by hand |
+| E12 | Third person, expired, reused, invalid link | yes | phones, rules |
+| E13 | Host cancels or someone leaves | yes | phones, rules |
+| E14 | Own link, or two devices | yes | phones, rules |
+| E15 | Guest never joins | yes | rules, engine: the invite runs out |
+| E16 | Starts under 500 m apart | yes | phones, engine |
+| E17 | Starts over 60 km apart | yes | phones, engine |
+| E18 | No venues found | yes | engine |
+| E19 | Both like different venues | yes | phones, engine |
+| E20 | Simultaneous likes or confirms | yes | phones, rules |
+| E21 | Venue closed or hours unknown | yes | engine |
+| E22 | Across water or rail | yes | engine |
+| E23 | Routing or venue service down | yes | phones, engine |
+| E24 | Connection cap reached | yes | phones: service refuses the connection |
+| E25 | Expires mid-trip | yes | phones, rules, engine |
+| E26 | No maps app | yes | phones |
+| E27 | Large font, TalkBack, dark, Tamil | yes | phones: large font, dark, Tamil. TalkBack: owner |
 
 New edge cases found while building go below, from E28.
 
 | ID | What | Designed | Tested |
 |---|---|---|---|
-| E28 | Guest account deleted by the 30-day clean-up while the app is still installed | yes | no |
-| E29 | Phone with little memory cannot load all roads: use the main-roads file | yes | no |
-| E30 | Riding slowly past the venue must not count as arrived | yes | engine test |
+| E28 | Guest account deleted by the 30-day clean-up while the app is still installed | yes | phones |
+| E29 | Phone with little memory cannot load all roads: use the main-roads file | yes | phones: 192 MB of memory |
+| E30 | Riding slowly past the venue must not count as arrived | yes | engine |
 | E31 | Name with invisible or text-turning characters | yes | no |
 
 ## Acceptance
 
 | ID | What | Passed |
 |---|---|---|
-| A1 | Join under 10 s on 4G | no |
-| A2 | Suggestions within 5 s | no |
-| A3 | Navigation matches to 6 decimals | no |
-| A4 | Marker updates every 10 s | no |
+| A1 | Join under 10 s on 4G | yes: 5.1 s on GitHub's network |
+| A2 | Suggestions within 5 s | yes: 2 to 3 s |
+| A3 | Navigation matches to 6 decimals | yes |
+| A4 | Marker updates every 10 s | yes: longest gap 8.2 s |
 | A5 | 90 minutes with screen off (real phones) | deferred by the owner |
-| A6 | Stop deletes within 5 s | no |
-| A7 | Third user cannot read or write | no |
+| A6 | Stop deletes within 5 s | yes: 0.5 s |
+| A7 | Third user cannot read or write | yes: phones and rules |
 | A8 | Two real phones, one aggressive battery saver | deferred by the owner |
 
 ## Checked venues (goal: 35 per city)

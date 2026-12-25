@@ -40,7 +40,7 @@ data class Meetup(
             val created = (m["created"] as? Number)?.toLong() ?: return null
             val people = map(m["people"]).mapNotNull { (k, v) ->
                 val p = map(v); val uid = k as? String ?: return@mapNotNull null
-                Who(uid, p["name"] as? String ?: return@mapNotNull null, p["device"] as? String ?: return@mapNotNull null, named<Mode>(p["mode"]) ?: Mode.TWO_WHEELER,
+                Who(uid, (p["name"] as? String ?: return@mapNotNull null).let { n -> Names.tidy(n).ifEmpty { "?" } }, p["device"] as? String ?: return@mapNotNull null, named<Mode>(p["mode"]) ?: Mode.TWO_WHEELER,
                     spot(p["start"]), map(p["start"])["rough"] == true, named<Trip>(p["trip"]), (p["arrivedAt"] as? Number)?.toLong())
             }.associateBy { it.uid }
             val closed = map(m["closed"]).let { c -> Closed(c["by"] as? String ?: return@let null, named<Why>(c["why"]) ?: Why.ENDED) }

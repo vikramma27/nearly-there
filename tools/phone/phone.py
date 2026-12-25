@@ -136,7 +136,7 @@ class Phone:
 
     def answer(self, allow=True, seconds=12):
         """Android's own permission window."""
-        ids = ("permission_allow_foreground_only_button", "permission_allow_button") if allow else ("permission_deny_button", "permission_deny_and_dont_ask_again_button")
+        ids = ("permission_allow_foreground_only_button", "permission_allow_button") if allow else ("permission_deny_button", "permission_deny_and_dont_ask_again_button", "permission_no_upgrade_button", "permission_no_upgrade_and_dont_ask_again_button")
         end = time.time() + seconds
         while time.time() < end:
             for n in self.nodes():
