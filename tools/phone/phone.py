@@ -244,6 +244,10 @@ class Take:
         self.film.wait(self.seconds + 40)
         f = f"{self.p.out}/{self.name}"
         self.p.adb("pull", f"/sdcard/{self.name}.mp4", f + ".mp4")
+        # The strip is only for looking at it. The screen recorder of GitHub's phones sometimes leaves no film; what the lines inside checked still counts.
+        if not os.path.exists(f + ".mp4"):
+            print(f"    no film of {self.name}: the phone's screen recorder failed", flush=True)
+            return
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f + ".mp4", "-vf", f"fps=2,scale=216:-1,tile={self.tiles}:padding=6", "-frames:v", "1", f + ".png"], check=True)
         print(f"    filmed {self.name}, {time.time() - self.t:.0f} s", flush=True)
 
