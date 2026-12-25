@@ -4,6 +4,9 @@ Newest first. "Owner" means the owner decided. "Proposed" needs the owner's appr
 
 | Date | Decision | By | Why |
 |---|---|---|---|
+| 25 Dec 2026 | Connecting to the database asks for a real entry while it waits, not only for the state of the line | Agent | Firebase hangs up after 60 seconds without work and only real work wakes it. Whoever needed longer than a minute for the form could not make an invite; seen on GitHub's Android 16 phones |
+| 25 Dec 2026 | Maps use MapLibre's OpenGL edition instead of the default Vulkan one | Agent | The default edition crashed on GitHub's Android 8 phone ("No Vulkan compatible GPU found") and its map drawing crashed on the Android 11 one |
+| 25 Dec 2026 | Sharing, creating and joining run in the app's session, not in the screen that was tapped | Agent | The screen closes after the tap, and sharing that was cut off halfway counted as switched off |
 | 25 Dec 2026 | One continuous film of a night city lies behind every screen and shows how the meetup stands, drawn from the roads that come with the app. It stands still when the phone has animations off or saves battery | Agent, after the owner asked for a more cinematic app | The first version was plain forms; the owner wants immersive and animated |
 | 25 Dec 2026 | Version 1 still hands turn-by-turn directions to the person's maps app. Own guidance at flyovers ("up or below, not left or right") is designed in `GUIDANCE.md` for the version after it | Agent, on the owner's wish | 2,180 real flyover forks counted. It needs a new road file, a voice and real test drives, and the PRD asks for the hand-off |
 | 25 Dec 2026 | A script on the owner's PC publishes the app that passed the tests, not a workflow | Agent | A workflow would need another access token with rights on the public repository |
