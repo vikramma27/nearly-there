@@ -70,7 +70,7 @@ class RealGuideTest {
             if (tries++ > 400) return null
             val h = l.last(); val from = net.arriving(h, 15f)
             // After a few crooked metres the direction before them counts as well.
-            val old = if (net.length(h) < 15) (if (l.size > 1) net.arriving(l[l.size - 2], 15f) else back) else from
+            val old = (if (l.size > 1) net.arriving(l[l.size - 2], 15f) else back).takeIf { net.length(h) < 15 && abs(turn(it, from)) < 65 } ?: from
             fun bend(k: Int) = net.leavingAt(k, 15f).let { minOf(abs(turn(from, it)), abs(turn(old, it))) }
             val next = if (m >= 460 || l.size > 60) emptyList() else net.leaving(net.end(h)).filter { it != h xor 1 && it !in l && net.allowed(h, it, Mode.CAR) && bend(it) <= 50 }.sortedBy(::bend)
             if (next.isEmpty()) return l.takeIf(::fits)

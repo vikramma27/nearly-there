@@ -147,14 +147,16 @@ class Net private constructor(
 
     /**
      * The roads that go on from here, each with how much it bends. Roads often part with a few crooked metres and then run on side by side.
-     * Such a short piece says little about where the road goes, so the direction before it [was] counts as well.
+     * Such a short piece says little about where the road goes, so the direction before it [was] counts as well. A short piece straight across is a crossing
+     * and no such beginning.
      */
     fun onward(at: Int, was: Float?, mode: Mode): List<Pair<Int, Float>> {
-        val from = arriving(at, 15f); val old = was?.takeIf { length(at) < SHORT }
+        val from = arriving(at, 15f); val old = crooked(at, was)
         return leaving(end(at)).filter { it != at xor 1 && allowed(at, it, mode) }.map { k -> val a = leavingAt(k, 15f); k to minOf(abs(turn(from, a)), if (old == null) 180f else abs(turn(old, a))) }
     }
     /** The direction that counts after a piece: its own, unless it is a short one. */
-    fun before(at: Int, was: Float?): Float = if (was != null && length(at) < SHORT) was else arriving(at, 15f)
+    fun before(at: Int, was: Float?): Float = crooked(at, was) ?: arriving(at, 15f)
+    private fun crooked(at: Int, was: Float?) = was?.takeIf { length(at) < SHORT && abs(turn(it, arriving(at, 15f))) < 65 }
 
     fun leavingAt(h: Int, over: Float = 25f): Float = track(listOf(h)).let { t -> val p = t.at(over); bearing(p.x - t.x[0], p.y - t.y[0]) }
 
