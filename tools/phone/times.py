@@ -60,8 +60,8 @@ assert "closed" not in f.meetup()
 ok("the phone's clock is 5 hours fast: the meetup goes on, also after a restart")
 p.sh(f"date @{int(time.time())} >/dev/null")
 
-age(f, 241)
-p.see("time is up", 30)
+age(f, 239.6)  # 24 seconds are left, and the app has to notice the end by itself
+p.see("time is up", 70)
 p.picture("2-time-is-up")
 ok("the meetup ended at its time")
 p.tap("Done")

@@ -113,10 +113,19 @@ class Phone:
         return n
 
     def type(self, text, field=0):
-        self.tap([n for n in self.nodes() if "EditText" in (n.get("class") or "")][field])
-        self.sh("input text '" + text.replace(" ", "%s") + "'")
-        time.sleep(0.5)
-        self.hide_keyboard()
+        plain = lambda t: (t or "").replace(" ", "").upper()
+        for turn in range(3):
+            self.tap([n for n in self.nodes() if "EditText" in (n.get("class") or "")][field])
+            self.sh("input text '" + text.replace(" ", "%s") + "'")
+            time.sleep(0.5)
+            self.hide_keyboard()
+            now = [n for n in self.nodes() if "EditText" in (n.get("class") or "")]
+            if not text or turn == 2 or len(now) <= field or plain(text) in plain(now[field].get("text")):
+                return
+            # A slow test phone swallows or doubles a letter now and then. Wipe it and type again, as a person would.
+            print("    typed", repr(text), "but it says", repr(now[field].get("text")))
+            self.tap(now[field])
+            self.sh("input keyevent 123 " + " 67" * (len(now[field].get("text") or "") + 2))
 
     def hide_keyboard(self):
         if "mInputShown=true" in self.sh("dumpsys input_method"):
