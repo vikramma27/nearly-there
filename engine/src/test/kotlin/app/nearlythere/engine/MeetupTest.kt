@@ -41,6 +41,18 @@ class MeetupTest {
         assertTrue(m("ARRIVED", "ARRIVED").bothArrived); assertFalse(m("ARRIVED", "SHARING").bothArrived); assertEquals(50L, m("ARRIVED", "ARRIVED").firstArrival)
         assertFalse(Meetup.read("id", (base - "guest") + ("people" to mapOf("h" to person("M", "ARRIVED"))))!!.bothArrived)
     }
+
+    @Test fun `whoever has said that they are there stays there, even when an older state comes in`() {
+        fun m(a: String?, at: Long? = null) = Meetup.read("id", base + ("people" to mapOf("h" to person("M", a, at), "g" to person("K", "SHARING"))))!!
+        for (old in listOf(m("SHARING"), m("STOPPED"), m(null))) {
+            val n = old.arrived("h", 90)
+            assertEquals(Trip.ARRIVED, n.people["h"]!!.trip); assertEquals(90L, n.firstArrival); assertEquals(old.people["g"], n.people["g"]); assertFalse(n.bothArrived)
+        }
+        // What the database says about the time counts, and nobody else is touched.
+        assertEquals(m("ARRIVED", 50), m("ARRIVED", 50).arrived("h", 90)); assertEquals(m("SHARING"), m("SHARING").arrived("stranger", 90))
+    }
+
+    @Test fun `here is not one minute away`() { assertTrue(Eta.HERE.here); assertFalse(Eta(0).here); assertEquals(1, Eta(0).minutes) }
 }
 
 class AlertsTest {
