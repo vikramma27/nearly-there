@@ -39,7 +39,8 @@ for f in sorted(HERE.glob("*.json")):
             print("  left out:", f.stem, c["name"])
             continue
         assert c["source"].startswith("http"), c
-        v["t"], v["d"] = 1, DAY
+        # "visited" is the day a person stood at the entrance and compared the pin.
+        v["t"], v["d"] = (2, c["visited"]) if c.get("visited") else (1, DAY)
         if c.get("address"):
             v["a"] = c["address"].strip()
         if c.get("category"):

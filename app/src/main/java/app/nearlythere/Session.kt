@@ -66,15 +66,6 @@ class Session(private val app: NearlyThere) {
     private var alerts = Alerts()
     private val open get() = _state.value as? State.Open
 
-    init {
-        if (id != null) {
-            val uid = prefs.getString("uid", null)
-            val kept = runCatching { Meetup.read(id!!, plain(JSONObject(prefs.getString("kept", null)!!))) }.getOrNull()
-            _state.value = if (uid != null && kept != null) State.Open(kept, uid) else State.Opening
-            run()
-        } else tidy()
-    }
-
     // --- begin ---
 
     private val random = SecureRandom()
@@ -384,5 +375,15 @@ class Session(private val app: NearlyThere) {
         is JSONArray -> List(v.length()) { plain(v.get(it)) }
         JSONObject.NULL -> null
         else -> v
+    }
+
+    // Last, so that everything above is ready when a meetup is found again after a restart.
+    init {
+        if (id != null) {
+            val uid = prefs.getString("uid", null)
+            val kept = runCatching { Meetup.read(id!!, plain(JSONObject(prefs.getString("kept", null)!!))) }.getOrNull()
+            _state.value = if (uid != null && kept != null) State.Open(kept, uid) else State.Opening
+            run()
+        } else tidy()
     }
 }

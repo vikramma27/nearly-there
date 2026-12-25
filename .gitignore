@@ -19,3 +19,4 @@ local.properties
 __pycache__/
 node_modules/
 *.log
+firebase/.firebase/
