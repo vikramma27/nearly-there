@@ -25,10 +25,10 @@ def plain(s):
 
 bad = 0
 for f in sorted(pathlib.Path(sys.argv[2]).glob("*.mp4")):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", f, "-vn", "-ac", "1", "-ar", "16000", "-f", "f32le", "-"], check=True, capture_output=True).stdout
     who = WHO.get(f.name[:2])
     if not who:
         continue
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", f, "-vn", "-ac", "1", "-ar", "16000", "-f", "f32le", "-"], check=True, capture_output=True).stdout
     lang = "ta" if who == "tam" else "en"
     ears.setdefault(lang, WhisperModel("medium" if lang == "ta" else "small.en", compute_type="int8"))
     text = " ".join(s.text.strip() for s in ears[lang].transcribe(np.frombuffer(raw, np.float32), language=lang, beam_size=5, condition_on_previous_text=False, vad_filter=False)[0])
