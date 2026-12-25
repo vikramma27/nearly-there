@@ -27,8 +27,8 @@
  "quiz5": {"v": ["am_puck", "am_fenrir"], "t": "Nearly There tells you before the road splits."},
 
  "sport1": {"v": ["am_fenrir", "am_puck"], "t": "Good evening, and welcome to the Chennai Meetup Final!", "p": 1.15},
- "sport2": {"v": ["am_fenrir", "am_puck"], "t": "And Meena is away! What a start!", "p": 1.2},
- "sport3": {"v": ["am_fenrir", "am_puck"], "t": "Kavin is looking for his helmet.", "s": "Kuvvin... is looking for his helmet.", "p": 1.0},
+ "sport2": {"v": ["am_fenrir", "am_puck"], "t": "And Meena is off! What a start!", "p": 1.2},
+ "sport3": {"v": ["am_fenrir", "am_puck"], "t": "Kavin is looking for his helmet.", "s": "Kuvvin is looking for his helmet.", "p": 1.0},
  "sport4": {"v": ["am_fenrir", "am_puck"], "t": "He's found it! Helmet on! That's the spirit!", "p": 1.2},
  "sport5": {"v": ["am_fenrir", "am_puck"], "t": "Twelve minutes for her! Twelve for him! Look at that!", "p": 1.2},
  "sport6": {"v": ["am_fenrir", "am_puck"], "t": "They arrive together! Nobody waited! Unbelievable scenes!", "p": 1.2},

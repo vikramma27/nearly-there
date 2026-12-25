@@ -1,7 +1,7 @@
 """Speaks the lines of the promotion videos. Runs on GitHub's free machine (.github/workflows/voice.yml), never on a paid service.
 
 English: Kokoro-82M (Apache 2.0). Tamil: Piper, voice ta_IN-google-medium (MIT; trained on OpenSLR 65 by Google, CC BY-SA 4.0).
-Nobody here can listen, so a speech recogniser (Whisper, MIT) writes down what it hears. If a voice is not understood, the next one in the list takes the line.
+Nobody here can listen, so a speech recogniser (Whisper, MIT) writes down what it hears. If a voice is not understood, the next one in the list takes the part.
 
 usage: python voice.py lines.json out
 """
@@ -74,24 +74,39 @@ if any(x.get("l") == "ta" for x in lines.values()):
         seen.append((heard(a, r, "ta", probe)[1], pitch, k))
     print("Tamil speakers (understood, pitch, number):", sorted(seen, reverse=True)[:12], flush=True)
     for sex, group in (("f", [s for s in seen if s[1] >= 165]), ("m", [s for s in seen if 0 < s[1] < 165])):
-        speakers[sex] = [s[2] for s in sorted(group or seen, reverse=True)[:3]]
+        speakers[sex] = [s[2] for s in sorted(group or seen, reverse=True)[:5]]
 
-for name, x in lines.items():
+def say(x, v):
+    """One line in one voice: the sound, its rate, what was understood and how well. Tamil sounds a little different each time, so it gets several takes."""
     lang, best = x.get("l", "en"), None
-    for v in (speakers[x["v"][0]] if lang == "ta" else x["v"]):
+    for take in range(4 if lang == "ta" else 1):
         if lang == "ta":
-            a = np.concatenate([c.audio_float_array for c in tamil.synthesize(x.get("s", x["t"]), SynthesisConfig(speaker_id=v if tamil.config.num_speakers > 1 else None, length_scale=1 / x.get("p", 1)))])
+            a = np.concatenate([c.audio_float_array for c in tamil.synthesize(x.get("s", x["t"]), SynthesisConfig(speaker_id=v if tamil.config.num_speakers > 1 else None, length_scale=(1.08 + .06 * take) / x.get("p", 1)))])
             rate = tamil.config.sample_rate
         else:
             a, rate = english.create(x.get("s", x["t"]), voice=v, speed=x.get("p", 1.0), lang="en-gb" if v[0] == "b" else "en-us")
         a = tidy(a, rate)
-        text, score = heard(a, rate, lang, x["t"])
+        text, score = heard(a, rate, lang, x.get("s", x["t"]) if lang == "ta" else x["t"])
         if best is None or score > best[0]:
             best = (score, v, text, a, rate)
-        if score >= .86:
+        if score >= .97:
             break
-    score, v, text, a, rate = best
-    soundfile.write(out / f"{name}.wav", a, rate, subtype="PCM_16")
-    report[name] = {"seconds": round(len(a) / rate, 3), "voice": v, "score": round(score, 2), "heard": text}
-    print(f"{score:.2f} {name:7} {str(v):10} {len(a) / rate:5.2f} s  {x['t']}  |  {text}", flush=True)
+    return best
+
+
+# Whoever speaks keeps the voice from the first line to the last: the one that is understood best over all lines.
+roles = {}
+for name, x in lines.items():
+    roles.setdefault((x.get("l", "en"), name.rstrip("0123456789"), *x["v"]), []).append(name)
+for (lang, _, *voices), names in roles.items():
+    tried = []
+    for v in (speakers[voices[0]] if lang == "ta" else voices):
+        takes = {n: say(lines[n], v) for n in names}
+        tried.append((sum(t[0] for t in takes.values()) / len(takes) + .3 * min(t[0] for t in takes.values()), takes))
+        if min(t[0] for t in takes.values()) >= .97:
+            break
+    for name, (score, v, text, a, rate) in max(tried, key=lambda t: t[0])[1].items():
+        soundfile.write(out / f"{name}.wav", a, rate, subtype="PCM_16")
+        report[name] = {"seconds": round(len(a) / rate, 3), "voice": v, "score": round(score, 2), "heard": text}
+        print(f"{score:.2f} {name:7} {str(v):10} {len(a) / rate:5.2f} s  {lines[name]['t']}  |  {text}", flush=True)
 (out / "voices.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
