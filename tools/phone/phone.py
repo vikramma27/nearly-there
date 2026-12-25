@@ -75,6 +75,7 @@ class Phone:
             if n is not None:
                 return n
             if scroll:
+                self.hide_keyboard()  # else the finger would swipe on the keys
                 before = [w for x in ns for w in self.words(x)]
                 for up in (True, False):
                     for _ in range(12):
@@ -89,6 +90,8 @@ class Phone:
                         before = now
             if time.time() > end:
                 self.picture("not-found")
+                with open(f"{self.out}/not-found.txt", "w", encoding="utf-8") as f:
+                    f.write(self.sh("dumpsys location | head -150") + "\n\n" + self.sh(f"logcat -d -t 400 --pid=$(pidof {APP})"))
                 raise SystemExit(f"Not on the screen: {getattr(want, 'pattern', want)!r}. There is: {[w for x in ns for w in self.words(x)]}")
             time.sleep(0.7)
 

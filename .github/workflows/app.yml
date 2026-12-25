@@ -67,7 +67,8 @@ jobs:
     strategy: { fail-fast: false, matrix: { include: [
       { api: 26, image: default, test: first }, { api: 36, image: google_apis, test: first },
       { api: 26, image: default, test: host }, { api: 36, image: google_apis, test: host },
-      { api: 36, image: google_apis, test: guest }, { api: 36, image: google_apis, test: edges }] } }
+      { api: 36, image: google_apis, test: guest }, { api: 36, image: google_apis, test: edges },
+      { api: 36, image: google_apis, test: film }] } }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -75,15 +76,17 @@ jobs:
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - if: matrix.test == 'film'
+        run: which ffmpeg || (sudo apt-get update -q && sudo apt-get install -qy ffmpeg)
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
           target: ${{ matrix.image }}
           arch: x86_64
           profile: pixel_4
-          disable-animations: true
+          disable-animations: ${{ matrix.test != 'film' }}
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: python3 tools/phone/${{ matrix.test == 'first' && 'first.py apk/app-release.apk pictures' || format('meet.py apk/app-release.apk pictures {0}', matrix.test) }}
+          script: python3 tools/phone/${{ contains('first film', matrix.test) && format('{0}.py apk/app-release.apk pictures', matrix.test) || format('meet.py apk/app-release.apk pictures {0}', matrix.test) }}
         env:
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
       - if: always()

@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.location.LocationRequest
 import android.os.Build
 import android.os.Bundle
 import android.os.Looper
@@ -33,12 +34,21 @@ class Where(private val c: Context) {
     @SuppressLint("MissingPermission")
     fun fixes(every: Long): Flow<Fix> = callbackFlow {
         if (allowed == Allowed.NO) throw SecurityException()
-        var lastGps = 0L
+        val all = m.allProviders
+        // Best source first. Android's combined source is missing on old phones and can stay silent on some, so plain GPS stands behind it.
+        val use = listOfNotNull(
+            LocationManager.FUSED_PROVIDER.takeIf { Build.VERSION.SDK_INT >= 31 && it in all },
+            LocationManager.GPS_PROVIDER.takeIf { it in all && allowed == Allowed.EXACT },
+            LocationManager.NETWORK_PROVIDER.takeIf { it in all },
+        )
+        val last = LongArray(use.size) { Long.MIN_VALUE / 2 }
         val l = object : LocationListener {
             override fun onLocationChanged(x: Location) {
                 val at = x.elapsedRealtimeNanos / 1_000_000
-                // The coarse network reading only helps while the exact one is silent, else the pin would hop between the two.
-                if (x.provider == LocationManager.NETWORK_PROVIDER) { if (at - lastGps < 15_000) return } else lastGps = at
+                // A lesser source only helps while the better ones are silent, else the pin would hop between them.
+                val rank = use.indexOf(x.provider).coerceAtLeast(0)
+                if ((0 until rank).any { at - last[it] < 15_000 }) return
+                if (use.isNotEmpty()) last[rank] = at
                 @Suppress("DEPRECATION") val mock = if (Build.VERSION.SDK_INT >= 31) x.isMock else x.isFromMockProvider
                 if (x.latitude in -90.0..90.0 && x.longitude in -180.0..180.0) trySend(Fix(Spot(x.latitude, x.longitude), if (x.hasAccuracy()) x.accuracy else 50f, at, mock))
             }
@@ -46,10 +56,9 @@ class Where(private val c: Context) {
             override fun onProviderDisabled(p: String) {}
             @Deprecated("Only called before Android 10") override fun onStatusChanged(p: String?, s: Int, e: Bundle?) {}
         }
-        val all = m.allProviders
-        val use = if (Build.VERSION.SDK_INT >= 31 && LocationManager.FUSED_PROVIDER in all) listOf(LocationManager.FUSED_PROVIDER)
-            else listOfNotNull(LocationManager.GPS_PROVIDER.takeIf { it in all && allowed == Allowed.EXACT }, LocationManager.NETWORK_PROVIDER.takeIf { it in all })
-        for (p in use) m.requestLocationUpdates(p, every, 0f, l, Looper.getMainLooper())
+        // Without the wish for high accuracy the combined source may never switch the GPS on.
+        for (p in use) if (Build.VERSION.SDK_INT >= 31) m.requestLocationUpdates(p, LocationRequest.Builder(every).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build(), c.mainExecutor, l)
+            else m.requestLocationUpdates(p, every, 0f, l, Looper.getMainLooper())
         awaitClose { m.removeUpdates(l) }
     }
 
