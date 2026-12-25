@@ -25,7 +25,30 @@ class Roads private constructor(
     private val cells = Cells(lat, lon)
 
     /** Times from one place to everywhere ([away] true), or from everywhere to one place. The second kind serves a whole trip with one calculation. */
-    inner class Reach internal constructor(private val seconds: FloatArray, val centre: Spot, val mode: Mode) {
+    inner class Reach internal constructor(private val seconds: FloatArray, val centre: Spot, val mode: Mode, private val away: Boolean) {
+        /** The way itself in the direction of travel, for drawing. Empty when no road was found. */
+        fun way(s: Spot): List<Spot> {
+            var p = nearest(s, mode)
+            if (p < 0 || seconds[p] == Float.MAX_VALUE) return emptyList()
+            val out = arrayListOf(s)
+            while (true) {
+                out += spot(p)
+                // The point before this one is the neighbour whose time plus the road between them gives exactly this time.
+                var before = -1; var off = 0.05f
+                for (i in first[p] until first[p + 1]) {
+                    val r = road[i]; val q = to[i]
+                    if (!usable(r, mode) || seconds[q] >= seconds[p]) continue
+                    if (mode != Mode.WALK && r and NO_BACK != 0 && (r and FAR_END != 0) != away) continue
+                    val d = kotlin.math.abs(seconds[q] + cost(r, mode) - seconds[p])
+                    if (d < off) { off = d; before = q }
+                }
+                if (before < 0) break
+                p = before
+            }
+            out += centre
+            return if (away) out.asReversed() else out
+        }
+
         fun eta(s: Spot): Eta {
             val straight = metres(centre, s)
             if (straight < 60) return Eta((straight / WALK).toInt())
@@ -39,8 +62,44 @@ class Roads private constructor(
         }
     }
 
-    fun from(s: Spot, mode: Mode, atMost: Int = 6 * 3600) = Reach(search(s, mode, atMost, true), s, mode)
-    fun to(s: Spot, mode: Mode, atMost: Int = 6 * 3600) = Reach(search(s, mode, atMost, false), s, mode)
+    fun from(s: Spot, mode: Mode, atMost: Int = 6 * 3600) = Reach(search(s, mode, atMost, true), s, mode, true)
+    fun to(s: Spot, mode: Mode, atMost: Int = 6 * 3600) = Reach(search(s, mode, atMost, false), s, mode, false)
+
+    private fun spot(p: Int) = Spot(lat[p] / 1e5, lon[p] / 1e5)
+
+    /** The bigger roads between two corners as long strokes, for drawing. The wider the area, the fewer kinds of road. */
+    fun city(a: Spot, b: Spot): City {
+        val origin = Spot((a.lat + b.lat) / 2, (a.lon + b.lon) / 2)
+        val c = City(origin, emptyList())
+        val halfW = kotlin.math.abs(c.x(a)); val halfH = kotlin.math.abs(c.y(a)); val wide = 2 * maxOf(halfW, halfH)
+        val kinds = when { wide > 200_000 -> 1; wide > 90_000 -> 2; wide > 40_000 -> 3; wide > 7_000 -> 4; else -> 6 }
+        val step = wide / 1200
+        val south = minOf(a.lat, b.lat) * 1e5; val north = maxOf(a.lat, b.lat) * 1e5; val west = minOf(a.lon, b.lon) * 1e5; val east = maxOf(a.lon, b.lon) * 1e5
+        fun inside(p: Int) = lat[p] >= south && lat[p] <= north && lon[p] >= west && lon[p] <= east
+        val drawn = java.util.BitSet(road.size); val out = List(kinds + 1) { ArrayList<FloatArray>() }
+        fun next(p: Int, kind: Int): Int = (first[p] until first[p + 1]).firstOrNull { !drawn[it] && road[it] and 15 == kind && road[it] and NO_MOTOR == 0 && inside(to[it]) } ?: -1
+        var line = FloatArray(256)
+        for (p in lat.indices) if (inside(p)) for (kind in 0..kinds) while (true) {
+            var i = next(p, kind)
+            if (i < 0) break
+            var at = p; var n = 0
+            fun put(q: Int, last: Boolean) {
+                val x = c.x(lon[q] / 1e5); val y = c.y(lat[q] / 1e5)
+                if (!last && n > 0 && kotlin.math.hypot(x - line[n - 2], y - line[n - 1]) < step) return
+                if (n + 2 > line.size) line = line.copyOf(n * 2)
+                line[n++] = x; line[n++] = y
+            }
+            put(p, false)
+            while (i >= 0) {
+                val q = to[i]; drawn.set(i)
+                // Every road is stored at both ends, but must be drawn once.
+                for (j in first[q] until first[q + 1]) if (to[j] == at && road[j] == road[i] xor FAR_END && !drawn[j]) { drawn.set(j); break }
+                at = q; i = next(at, kind); put(at, i < 0)
+            }
+            out[kind] += line.copyOf(n)
+        }
+        return City(origin, out)
+    }
 
     private fun access(s: Spot, p: Int, mode: Mode) = metres(s, Spot(lat[p] / 1e5, lon[p] / 1e5)) * 1.2 / if (mode == Mode.WALK) WALK else 3.6
 
