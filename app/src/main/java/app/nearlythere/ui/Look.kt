@@ -36,11 +36,11 @@ private fun anek(w: Int) = Font(R.font.anek_tamil, FontWeight(w), variationSetti
 val Anek = FontFamily(anek(400), anek(600), anek(750))
 
 // Tamil letters go further up and down than Latin ones, so every line is given their height.
-private fun type(size: Int, line: Int, weight: Int = 400) = TextStyle(fontFamily = Anek, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight))
-private val type = Typography(
-    displaySmall = type(40, 48, 750), headlineMedium = type(28, 38, 600), titleLarge = type(22, 32, 600), titleMedium = type(18, 27, 600), titleSmall = type(16, 24, 600),
-    bodyLarge = type(17, 27), bodyMedium = type(15, 24), bodySmall = type(14, 21), labelLarge = type(17, 25, 600), labelMedium = type(14, 21), labelSmall = type(13, 20),
+private fun style(size: Int, line: Int, weight: Int = 400) = TextStyle(fontFamily = Anek, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight))
+private val styles = Typography(
+    displaySmall = style(40, 48, 750), headlineMedium = style(28, 38, 600), titleLarge = style(22, 32, 600), titleMedium = style(18, 27, 600), titleSmall = style(16, 24, 600),
+    bodyLarge = style(17, 27), bodyMedium = style(15, 24), bodySmall = style(14, 21), labelLarge = style(17, 25, 600), labelMedium = style(14, 21), labelSmall = style(13, 20),
 )
 
 @Composable
-fun Look(content: @Composable () -> Unit) = MaterialTheme(if (isSystemInDarkTheme()) dark else light, typography = type, content = content)
+fun Look(content: @Composable () -> Unit) = MaterialTheme(if (isSystemInDarkTheme()) dark else light, typography = styles, content = content)

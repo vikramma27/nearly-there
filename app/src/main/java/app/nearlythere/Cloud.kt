@@ -124,8 +124,8 @@ class Cloud(private val c: Context) {
     private fun reason(e: DatabaseError): Exception = if (e.code == DatabaseError.PERMISSION_DENIED) Denied() else Trouble(Trouble.Kind.FAILED)
 
     /** All or nothing. Waits until the server has said yes. */
-    suspend fun put(vararg values: Pair<String, Any?>) = try {
-        limit { suspendCancellableCoroutine { k -> db.reference.updateChildren(mapOf(*values)) { e, _ -> if (e == null) k.resume(Unit) else k.resumeWithException(reason(e)) } } }
+    suspend fun put(vararg values: Pair<String, Any?>): Unit = try {
+        limit { suspendCancellableCoroutine<Unit> { k -> db.reference.updateChildren(mapOf(*values)) { e, _ -> if (e == null) k.resume(Unit) else k.resumeWithException(reason(e)) } } }
     } catch (e: Trouble) { db.purgeOutstandingWrites(); throw e }
 
     /** Goes out now, or as soon as there is a connection again. */
