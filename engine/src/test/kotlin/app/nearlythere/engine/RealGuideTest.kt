@@ -23,7 +23,7 @@ class RealGuideTest {
 
     /** forks.tsv was made from the raw map by a program that shares nothing with the app. At every fork both ways are driven, and the sign must say the right thing. */
     @Test fun `real flyover forks get the right sentence`() {
-        var all = 0; var right = 0; var opposite = 0; var unknown = 0; val wrong = ArrayList<String>()
+        var all = 0; var right = 0; var opposite = 0; var unknown = 0; var later = 0; val wrong = ArrayList<String>()
         val rows = File("src/test/resources/forks.tsv").readLines().filter { !it.startsWith("#") }.map { it.split('\t') }
         for ((city, list) in rows.groupBy { it[0] }) {
             val t = System.nanoTime(); val net = cities.getValue(city).let { net(it.first, it.second) }; println("NOTE $city: ${net.roads} roads opened in ${(System.nanoTime() - t) / 1_000_000} ms")
@@ -38,34 +38,41 @@ class RealGuideTest {
                 val (a, b) = choices; if (a.up == b.up && a.down == b.down || abs(a.turn - b.turn) > 35) continue
                 val into = net.hits(x, y, Mode.CAR, 6f).map { it.half }.flatMap { listOf(it, it xor 1) }.distinct().filter { h -> net.usable(h, Mode.CAR) && hypot(net.px[net.end(h)] - x, net.py[net.end(h)] - y) < 3 && abs(turn(net.arriving(h), back)) < 25 }.minByOrNull { abs(turn(net.arriving(it), back)) } ?: continue
                 // The two roads of the fork from left to right, as in the raw map. One that the app does not have cannot be asked about.
-                fun angle(h: Int): Float { val t = net.track(net.ahead(h, 80f, Mode.CAR)).at(60f); return turn(back, bearing(t.x - net.px[net.end(into)], t.y - net.py[net.end(into)])) }
+                fun angle(h: Int): Float { val t = net.track(net.ahead(h, 80f, Mode.CAR, back)).at(60f); return turn(back, bearing(t.x - net.px[net.end(into)], t.y - net.py[net.end(into)])) }
                 val roads = net.leaving(net.end(into)).filter { it != into xor 1 && net.usable(it, Mode.CAR) && abs(angle(it)) < 60 }.sortedBy(::angle)
                 if (roads.size != 2) { unknown++; continue }
-                val pairs = listOf(a, b).sortedBy { it.turn }.zip(roads).let { p -> val q = listOf(p[0].first to p[1].second, p[1].first to p[0].second); listOf(p, q).map { l -> l.map { (c, h) -> c to along(net, h, c.up, c.down) } }.firstOrNull { l -> l.all { it.second != null } } }
+                val pairs = listOf(a, b).sortedBy { it.turn }.zip(roads).let { p -> val q = listOf(p[0].first to p[1].second, p[1].first to p[0].second); listOf(p, q).map { l -> l.map { (c, h) -> c to along(net, h, c.up, c.down, back) } }.firstOrNull { l -> l.all { it.second != null } } }
                 if (pairs == null) { unknown++; continue }
+                // A lay-by leaves the road and comes back to it before the flyover begins. The real fork comes later and has its own line in the file.
+                val ways = pairs.map { it.second!! }; val before = ways.map { w -> w.takeWhile { net.level(it) == 0 } }
+                if (before[0].any { it in before[1] }) { later++; continue }
                 for ((mine, other) in listOf(a to b, b to a)) {
                     val halves = listOf(into) + pairs.first { it.first === mine }.second!!; val w = Way(net, Mode.CAR, halves, 0f, net.length(halves.last()), spot)
                     val from = w.signs.indexOfFirst { abs(it.at - net.length(into)) < 2 && it.kind != Sign.Kind.ARRIVE }; val here = w.signs.getOrNull(from)
                     // "Keep left", and the flyover right after it, is as good.
                     val sign = here?.let { h -> if (h.kind == Sign.Kind.KEEP_LEFT || h.kind == Sign.Kind.KEEP_RIGHT) w.signs.getOrNull(from + 1)?.takeIf { it.kind.levels && it.at - h.at < 60 } ?: h else h }
                     val want = when { mine.up && !other.up -> Sign.Kind.UP; other.up && !mine.up -> Sign.Kind.BELOW; mine.down && !other.down -> Sign.Kind.DOWN; else -> Sign.Kind.OVER }
-                    asked++; if (sign?.kind == want) good++ else { wrong += "$city ${r[1]},${r[2]} from ${r[3]} ${r.drop(4)}: $want, but got ${sign?.kind}"; if (setOf(sign?.kind, want).let { it == setOf(Sign.Kind.UP, Sign.Kind.BELOW) || it == setOf(Sign.Kind.DOWN, Sign.Kind.OVER) }) opposite++ }
+                    // One goes down and the other up: "take the underpass" is as right as "stay below the flyover".
+                    asked++; if (sign?.kind == want || mine.down && other.up && sign?.kind == Sign.Kind.DOWN) good++ else { wrong += "$city ${r[1]},${r[2]} from ${r[3]} ${r.drop(4)}: $want, but got ${sign?.kind}"; if (setOf(sign?.kind, want).let { it == setOf(Sign.Kind.UP, Sign.Kind.BELOW) || it == setOf(Sign.Kind.DOWN, Sign.Kind.OVER) }) opposite++ }
                 }
             }
             println("NOTE $city: $good of $asked right"); all += asked; right += good
         }
-        println("NOTE all: $right of $all right, $opposite say the opposite, $unknown forks are not in the app's roads"); wrong.take(40).forEach { println("NOTE $it") }
+        println("NOTE all: $right of $all right, $opposite say the opposite, $unknown forks are not in the app's roads, $later part later"); wrong.take(40).forEach { println("NOTE $it") }
         assertTrue("enough forks: $all", all > 250); assertEquals("never the opposite", 0, opposite); assertTrue("$right of $all", right >= all * .97)
     }
 
     /** The straightest way that begins with this road and goes up, down or neither, as the raw map says. */
-    private fun along(net: Net, first: Int, up: Boolean, down: Boolean): List<Int>? {
+    private fun along(net: Net, first: Int, up: Boolean, down: Boolean, back: Float): List<Int>? {
         var tries = 0
         fun fits(l: List<Int>): Boolean { var m = 0f; var above = 0f; var below = 0f; for (h in l) { if (m < 300 && net.level(h) > 0 || above > 0 && net.level(h) > 0) above += net.length(h); if (m < 300 && net.level(h) < 0) below += net.length(h); m += net.length(h) }; return above >= 80 == up && below >= 25 == down }
         fun go(l: List<Int>, m: Float): List<Int>? {
             if (tries++ > 400) return null
             val h = l.last(); val from = net.arriving(h, 15f)
-            val next = if (m >= 460 || l.size > 60) emptyList() else net.leaving(net.end(h)).filter { it != h xor 1 && it !in l && net.allowed(h, it, Mode.CAR) && abs(turn(from, net.leavingAt(it, 15f))) <= 50 }.sortedBy { abs(turn(from, net.leavingAt(it, 15f))) }
+            // After a few crooked metres the direction before them counts as well.
+            val old = if (net.length(h) < 15) (if (l.size > 1) net.arriving(l[l.size - 2], 15f) else back) else from
+            fun bend(k: Int) = net.leavingAt(k, 15f).let { minOf(abs(turn(from, it)), abs(turn(old, it))) }
+            val next = if (m >= 460 || l.size > 60) emptyList() else net.leaving(net.end(h)).filter { it != h xor 1 && it !in l && net.allowed(h, it, Mode.CAR) && bend(it) <= 50 }.sortedBy(::bend)
             if (next.isEmpty()) return l.takeIf(::fits)
             for (k in next) go(l + k, m + net.length(k))?.let { return it }
             return null

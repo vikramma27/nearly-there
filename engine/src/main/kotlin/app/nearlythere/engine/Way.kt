@@ -101,7 +101,7 @@ class Way internal constructor(val net: Net, val mode: Mode, val halves: List<In
             val mine = Path(halves.subList(i + 1, minOf(halves.size, i + 40)).let { l -> var m = 0f; l.takeWhile { x -> (m < 460).also { m += net.length(x) } } })
             val back = net.arriving(h)
             val angle = turn(back, mine.angle)
-            val others = net.leaving(p).filter { it != k && it != h xor 1 && net.allowed(h, it, mode) }.map { Path(net.ahead(it, 460f, mode)) }
+            val others = net.leaving(p).filter { it != k && it != h xor 1 && net.allowed(h, it, mode) }.map { Path(net.ahead(it, 460f, mode, back)) }
             choice(at, h, k, i, mine, angle, back, others)?.let(::add)
             i++
         }
@@ -112,15 +112,14 @@ class Way internal constructor(val net: Net, val mode: Mode, val halves: List<In
      * A way from here that leads up onto a flyover, or down into an underpass, within 300 metres. Ramps often begin with a few metres of plain road and part
      * once more, so what counts is where a road can lead, not only where it leads when one goes straight on.
      */
-    private fun leads(h: Int, to: Int): Path? {
-        val todo = ArrayDeque<Pair<List<Int>, Float>>(); todo += listOf(h) to 0f; var tries = 0
+    private fun leads(h: Int, to: Int, back: Float): Path? {
+        val todo = ArrayDeque<Triple<List<Int>, Float, Float>>(); todo += Triple(listOf(h), 0f, back); var tries = 0
         while (todo.isNotEmpty() && tries++ < 60) {
-            val (way, m) = todo.removeFirst(); val l = way.last()
+            val (way, m, was) = todo.removeFirst(); val l = way.last()
             if (net.level(l) * to > 0) { val p = Path(way.dropLast(1) + net.ahead(l, 460f - m, mode)); if (if (to > 0) p.up else p.down) return p else continue }
             val next = m + net.length(l)
             if (next > SOON) continue
-            val from = net.arriving(l, 15f)
-            for (k in net.leaving(net.end(l))) if (k != l xor 1 && k !in way && net.allowed(l, k, mode) && abs(turn(from, net.leavingAt(k, 15f))) <= 50) todo += way + k to next
+            for ((k, bend) in net.onward(l, was, mode)) if (bend <= Net.STRAIGHT && k !in way) todo += Triple(way + k, next, net.before(l, was))
         }
         return null
     }
@@ -135,7 +134,7 @@ class Way internal constructor(val net: Net, val mode: Mode, val halves: List<In
                 val (kind, o) = when {
                     mine.up -> if (straight.up) null else Sign.Kind.UP to straight
                     mine.down -> if (straight.down) null else Sign.Kind.DOWN to straight
-                    else -> leads(first, 1)?.let { Sign.Kind.BELOW to it } ?: leads(first, -1)?.let { Sign.Kind.OVER to it }
+                    else -> leads(first, 1, back)?.let { Sign.Kind.BELOW to it } ?: leads(first, -1, back)?.let { Sign.Kind.OVER to it }
                 } ?: continue
                 val gap = mine.track.at(150f).let { m -> o.track.at(150f).let { hypot(m.x - it.x, m.y - it.y) } }; val a = turn(back, o.angle)
                 // Roads that run on side by side are easily mistaken. Where they part at once, a side street is not, unless it leaves almost straight ahead.

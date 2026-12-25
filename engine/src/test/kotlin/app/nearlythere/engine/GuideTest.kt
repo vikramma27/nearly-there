@@ -191,6 +191,14 @@ class GuideTest {
         assertTrue(below.signs[0].wrong.any { below.net.level(it) > 0 })
     }
 
+    @Test fun `a road that begins with a few crooked metres is not lost`() {
+        // As on Gopathi Narayanaswami Road in Chennai: seven metres to the side, then on beside the flyover.
+        val s = Streets(); val a = s.place(0, -1000); val b = s.place(0, 0); val c = s.place(0, 7); val u = s.place(0, 190); val v = s.place(0, 600); val z = s.place(0, 1400); val d = s.place(-6, 5); val e = s.place(-9, 92); val f = s.place(-9, 1400)
+        s.road(a, b, kind = 3, oneWay = true).road(b, c, u, kind = 3, oneWay = true, name = "Test Flyover").road(u, v, kind = 3, oneWay = true, level = 1, name = "Test Flyover").road(v, z, kind = 3, oneWay = true).road(b, d, e, f, kind = 3, oneWay = true, name = "Test Road")
+        val up = way(s, s.spot(0, -1000), s.spot(0, 1399)); assertEquals(listOf(Sign.Kind.UP, Sign.Kind.ARRIVE), kinds(up)); assertEquals(Side.RIGHT, up.signs[0].side); assertTrue("the whole road below is known as the wrong one", up.net.track(up.signs[0].wrong).long > 400)
+        assertEquals(listOf(Sign.Kind.BELOW, Sign.Kind.ARRIVE), kinds(way(s, s.spot(0, -1000), s.spot(-9, 1399))))
+    }
+
     private val up = listOf(0 to -1000, 0 to 900, 0 to 1990); private val down = listOf(0 to -1000, 0 to 0, -9 to 60, -9 to 840, 0 to 900, 0 to 1990)
     private fun high(m: Float) = when { m < 1060 -> 0f; m < 1150 -> (m - 1060) * .07f; m < 1620 -> 6.5f; m < 1710 -> (1710 - m) * .07f; else -> 0f }
 

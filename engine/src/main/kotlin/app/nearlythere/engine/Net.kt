@@ -134,17 +134,27 @@ class Net private constructor(
         return bearing(s[n - 2] - s[0], s[n - 1] - s[1])
     }
 
-    /** Follows a choice, always as straight as possible. */
-    fun ahead(h: Int, far: Float, mode: Mode): List<Int> {
-        val out = arrayListOf(h); var left = far - length(h); var at = h
+    /** Follows a choice, always as straight as possible. [back] is the direction in which one drove before it. */
+    fun ahead(h: Int, far: Float, mode: Mode, back: Float? = null): List<Int> {
+        val out = arrayListOf(h); var left = far - length(h); var at = h; var was = back
         while (left > 0 && out.size < 60) {
-            val from = arriving(at, 15f)
-            val k = leaving(end(at)).filter { it != at xor 1 && usable(it, mode) && allowed(at, it, mode) }.minByOrNull { abs(turn(from, leavingAt(it, 15f))) } ?: break
-            if (abs(turn(from, leavingAt(k, 15f))) > 50 || k in out) break
-            out += k; left -= length(k); at = k
+            val (k, bend) = onward(at, was, mode).minByOrNull { it.second } ?: break
+            if (bend > STRAIGHT || k in out) break
+            was = before(at, was); out += k; left -= length(k); at = k
         }
         return out
     }
+
+    /**
+     * The roads that go on from here, each with how much it bends. Roads often part with a few crooked metres and then run on side by side.
+     * Such a short piece says little about where the road goes, so the direction before it [was] counts as well.
+     */
+    fun onward(at: Int, was: Float?, mode: Mode): List<Pair<Int, Float>> {
+        val from = arriving(at, 15f); val old = was?.takeIf { length(at) < SHORT }
+        return leaving(end(at)).filter { it != at xor 1 && allowed(at, it, mode) }.map { k -> val a = leavingAt(k, 15f); k to minOf(abs(turn(from, a)), if (old == null) 180f else abs(turn(old, a))) }
+    }
+    /** The direction that counts after a piece: its own, unless it is a short one. */
+    fun before(at: Int, was: Float?): Float = if (was != null && length(at) < SHORT) was else arriving(at, 15f)
 
     fun leavingAt(h: Int, over: Float = 25f): Float = track(listOf(h)).let { t -> val p = t.at(over); bearing(p.x - t.x[0], p.y - t.y[0]) }
 
@@ -365,6 +375,8 @@ class Net private constructor(
     companion object {
         private const val NO_BACK = 16; private const val NO_MOTOR = 32; private const val NO_FOOT = 64; private const val SLIP = 128
         private const val CELL = 200f; const val STOREY = 6.5f; private const val SLOPE = 0.07f
+        /** More than so many degrees is a turn and no longer going on. Pieces of fewer metres than [SHORT] do not show where a road goes. */
+        const val STRAIGHT = 50f; private const val SHORT = 15f
     }
 }
 
