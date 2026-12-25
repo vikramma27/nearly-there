@@ -5,6 +5,7 @@ The phone follows the way that the app has found, at the speed of city traffic. 
 """
 import math
 import re
+import sys
 import time
 
 import meet
@@ -18,16 +19,57 @@ w = Phone("emulator-5556", OUT)
 print("    watch:", w.size, "Android", w.sdk, flush=True)
 w.adb("install", "-r", APK.replace("app-", "watch-"))
 w.sh(f"pm grant {APP} android.permission.POST_NOTIFICATIONS")
-w.sh("settings put global stay_on_while_plugged_in 7; svc power stayon true")
+# On a wrist, not on the charger: a watch that charges goes to its charging screen after a few seconds.
+w.sh("dumpsys battery unplug; dumpsys battery set level 80; settings put system screen_off_timeout 1800000")
+bad = []
+opened = []
 
 
 def watch_open():
+    w.sh("input keyevent KEYCODE_WAKEUP")
     w.sh(f"am start -W -n {APP}/.watch.WatchActivity")
+    opened.append(time.time())
 
 
 def watch_sees(want, seconds=15):
-    n = w.see(want, seconds, scroll=False)
-    return n
+    """Waits for a text on the watch. Should the watch have gone back to its face, the app is opened again, as a person would do it."""
+    end, last = time.time() + seconds, []
+    while True:
+        try:
+            ns = w.nodes()
+            last = [x for n in ns for x in w.words(n)]
+            n = w._match(ns, want)
+            if n is not None:
+                return n
+        except SystemExit as e:
+            last = [str(e)]
+        if time.time() > end:
+            raise SystemExit(f"Not on the watch: {getattr(want, 'pattern', want)!r}. There is: {last}")
+        if APP not in w.sh("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'"):
+            watch_open()
+        time.sleep(.5)
+
+
+def check(text, work):
+    """One thing after the other. What fails is written down with pictures of both, and the drive goes on, so that one run shows everything."""
+    try:
+        r = work()
+        ok(text)
+        return r if r is not None else True
+    except (SystemExit, AssertionError) as e:
+        bad.append(text)
+        n = f"bad-{len(bad)}"
+        print(f"NOT OK: {text}\n        {str(e)[:600]}", flush=True)
+        w.picture(n + "-watch")
+        p.picture(n + "-phone")
+        with open(f"{OUT}/{n}.txt", "w", encoding="utf-8") as f:
+            f.write("\n".join(["WATCH", *w.logs()[-60:], "PHONE", *[x[:300] for x in p.logs()[-60:]]]))
+
+
+def must(text, work):
+    """The same for steps without which nothing later makes sense."""
+    if check(text, work) is None:
+        sys.exit(f"{len(bad)} things failed, the last one stops the drive: {bad}")
 
 
 def metres(a, b):
@@ -61,10 +103,18 @@ class Route:
         return tuple(a + (b - a) * k for a, b in zip(self.at[i - 1], self.at[i]))
 
 
+# A test watch is slow in its first seconds. Wait until its screen can be read at all.
+for _ in range(20):
+    try:
+        w.nodes()
+        break
+    except SystemExit:
+        time.sleep(2)
 watch_open()
-watch_sees("Your phone is out of reach", 30)
+time.sleep(3)
+w.picture("w0-first")
+check("the watch says when it cannot reach the phone", lambda: watch_sees("Your phone is out of reach", 45))
 w.picture("w1-no-phone")
-ok("the watch says when it cannot reach the phone")
 p.adb("forward", "tcp:5601", "tcp:5601")
 w.adb("reverse", "tcp:5601", "tcp:5601")
 
@@ -79,15 +129,20 @@ p.answer(True, 6)
 p.see("Starting point set")
 p.tap("Show fair places")
 p.see(re.compile("^Like "), 60)
-watch_sees("Choose the place on your phone", 30)
+check("the watch knows that a place is being chosen", lambda: watch_sees("Choose the place on your phone", 30))
 w.picture("w2-places")
 f.like(PLACE)
 p.tap(re.compile("^Like Test place"))
 p.see("It's settled")
-watch_sees("Test place", 20)
-assert not any("Stop" in x or "Share" in x or "Start" in x for x in w.texts() if "phone" not in x), w.texts()
+
+
+def settled():
+    watch_sees("Test place", 20)
+    assert not any("Stop" in x or "Share" in x or "Start" in x for x in w.texts() if "phone" not in x), w.texts()
+
+
+check("the watch follows the meetup, and offers no way to start sharing", settled)
 w.picture("w3-settled")
-ok("the watch follows the meetup, and offers no way to start sharing")
 
 p.tap("Share and start")
 if p.sdk >= 33:
@@ -95,39 +150,55 @@ if p.sdk >= 33:
 p.see("Stop sharing", 30)
 f.trip("SHARING")
 f.send(meet.T_NAGAR, 900)
-watch_sees(re.compile("^15$"), 20)
+check("the friend's minutes stand on the watch", lambda: watch_sees(re.compile("^15$"), 25))
 w.picture("w4-two-lights")
-delays = []
-for minutes in (13, 11, 9, 7):
-    t = time.time()
-    f.send(meet.T_NAGAR, minutes * 60)
-    wait(f"{minutes} minutes on the watch", lambda: any(f"theirs={minutes * 60} " in l for l in w.logs()[-12:]), 15, .05)
-    delays.append(time.time() - t)
-    time.sleep(1)
-print("    from the friend's phone to the watch:", " ".join(f"{d:.1f}" for d in delays), "s", flush=True)
-assert sorted(delays)[1] < 4, delays
-ok("the friend's time reaches the watch in seconds")
-assert any("On the way" in t or "Nearly There" in t for t in w.notices()), w.notices()
-ok("the trip stands on the watch face")
+
+
+def seconds_to_watch():
+    delays = []
+    for minutes in (13, 11, 9, 7):
+        t = time.time()
+        f.send(meet.T_NAGAR, minutes * 60)
+        wait(f"{minutes} minutes on the watch", lambda: any(f"theirs={minutes * 60} " in l for l in w.logs()[-12:]), 15, .05)
+        delays.append(time.time() - t)
+        time.sleep(1)
+    print("    from the friend's phone to the watch:", " ".join(f"{d:.1f}" for d in delays), "s", flush=True)
+    assert sorted(delays)[1] < 4, delays
+
+
+check("the friend's time reaches the watch in seconds", seconds_to_watch)
+
+
+def noticed():
+    assert any("On the way" in t or "Nearly There" in t for t in w.notices()), w.notices()
+
+
+check("the trip stands on the watch face", noticed)
 
 p.tap("Directions")
 with Take(p, "p1-begin", 14):
     p.tap("Got it", scroll=False)
-    wait("a way", lambda: any(l.startswith("route ") for l in p.logs()), 60)
+    must("the phone finds a way", lambda: wait("a way", lambda: any(l.startswith("route ") for l in p.logs()), 60))
     time.sleep(2)
 route = Route()
 print("    ", [l for l in p.logs() if l.startswith(("directions:", "picture:"))][-4:], f"{route.d[-1]:.0f} m,", route.signs, flush=True)
-assert any(s[1] in ("UP", "BELOW") for s in route.signs), "this drive should meet a flyover"
-assert p.has("End directions") and p.has("Stop sharing")
-ok("the way is found on the phone, and sharing can still be stopped with one tap")
-watch_sees(re.compile(r"^\d+(\.\d)? k?m$"), 20)
+fork = next((s for s in route.signs if s[1] in ("UP", "BELOW")), None)
+if not fork:
+    sys.exit("this drive should meet a flyover")
+
+
+def one_tap():
+    assert p.has("End directions") and p.has("Stop sharing"), p.texts()
+
+
+check("with directions, sharing can still be stopped with one tap", one_tap)
+check("the watch shows the metres to the next sign", lambda: watch_sees(re.compile(r"^\d+(\.\d)? k?m$"), 20))
 w.picture("w5-way")
 
 began = time.time() + 1
 p.speed = SPEED
 p.at = lambda: route.spot((time.time() - began) * SPEED)
 place = lambda: (time.time() - began) * SPEED
-fork = next(s for s in route.signs if s[1] in ("UP", "BELOW"))
 said = "Take the flyover" if fork[1] == "UP" else "Stay below the flyover"
 friendly = 420
 
@@ -142,58 +213,99 @@ def until(m):
 
 until(max(20, fork[0] - 330))
 print("    before the flyover:", p.texts()[:12], flush=True)
+
+
+def phone_says():
+    p.picture("p2-before")
+    assert p.has(said), p.texts()
+
+
 with Snaps(w, "w6-fork"):
     with Take(p, "p2-fork", 40, tiles="10x8"):
         time.sleep(4)
-        watch_sees(said, 10)
-        print("    watch:", w.texts(), flush=True)
-        p.picture("p2-before")
-        assert p.has(said), p.texts()
+        check(f"before the fork the watch says: {said}", lambda: watch_sees(said, 10))
+        check(f"before the fork the phone says: {said}", phone_says)
         until(fork[0] + 160)
-ok(f"before the fork phone and watch both say: {said}")
-calls = [l[6:] for l in p.logs() if l.startswith("says: ")]
-print("    said so far:", calls, "| felt:", [l for l in w.logs() if l.startswith("buzz")], flush=True)
-assert any("flyover" in c for c in calls)
-wait("the buzz of the flyover", lambda: any(l == ("buzz UP" if fork[1] == "UP" else "buzz BELOW") for l in w.logs()), 5)
-ok("the voice says it, and the wrist feels it")
-p.tap("See the whole way")
-time.sleep(3)
-p.picture("p3-whole")
-p.tap("Back behind me", scroll=False) if p.has("Back behind me") else None
-p.sh("input keyevent 4")
-p.see("Back to the directions")
-ok("the meetup can be seen while the directions go on")
-p.tap("Back to the directions")
-time.sleep(2)
-p.picture("p4-later")
-print("    ", [l for l in p.logs() if "new way" in l], flush=True)
-assert not any("new way" in l for l in p.logs()), "a new way although the driver kept to the old one"
+
+
+def heard():
+    calls = [l[6:] for l in p.logs() if l.startswith("says: ")]
+    print("    said so far:", calls, "| felt:", [l for l in w.logs() if l.startswith("buzz")], flush=True)
+    assert any("flyover" in c for c in calls), calls
+
+
+check("the voice says it", heard)
+check("the wrist feels it", lambda: wait("the buzz of the flyover", lambda: any(l == ("buzz UP" if fork[1] == "UP" else "buzz BELOW") for l in w.logs()), 5))
+
+
+def whole():
+    p.tap("See the whole way", scroll=False)
+    time.sleep(3)
+    p.picture("p3-whole")
+    if p.has("Back behind me"):
+        p.tap("Back behind me", scroll=False)
+    p.sh("input keyevent 4")
+    p.see("Back to the directions")
+    p.picture("p3-meetup")
+    p.tap("Back to the directions")
+    time.sleep(2)
+    p.picture("p4-later")
+
+
+check("the whole way, and the meetup while the directions go on", whole)
+
+
+def calm():
+    new = [l for l in p.logs() if "new way" in l]
+    assert not new, new
+
+
+check("no new way, because the driver keeps to the old one", calm)
+
+
+def stop_from_wrist():
+    watch_sees(re.compile(r"^\d+(\.\d)? k?m$"), 20)
+    w.sh("input swipe 225 380 225 90 300")
+    time.sleep(1)
+    w.picture("w7-buttons")
+    w.tap("Stop sharing", scroll=False)
+    wait("no position any more", lambda: f.live(me) is None, 10)
+    assert p.has("End directions") and not p.has("Stop sharing"), p.texts()
+
 
 # The wrist can stop the sharing.
-w.sh("input swipe 225 380 225 90 300")
-time.sleep(1)
-w.picture("w7-buttons")
-w.tap("Stop sharing", scroll=False)
-wait("no position any more", lambda: f.live(me) is None, 10)
-ok("Stop sharing on the watch: the position is gone from the database")
-assert p.has("End directions") and not p.has("Stop sharing"), p.texts()
+check("Stop sharing on the watch: the position is gone from the database", stop_from_wrist)
 
 until(route.d[-1] - 260)
 with Take(p, "p5-arrive", 24, tiles="8x6"):
     until(route.d[-1] - 4)
     p.speed = 0.1
     p.at = route.at[-1]
-wait("arrived", lambda: "directions: arrived" in p.logs(), 30)
-p.gone("End directions", 30)
-ok("arrived, and the directions closed by themselves")
+
+
+def arrived():
+    wait("arrived", lambda: "directions: arrived" in p.logs(), 30)
+    p.gone("End directions", 30)
+
+
+check("arrived, and the directions closed by themselves", arrived)
 print("    all that was said:", [l[6:] for l in p.logs() if l.startswith("says: ")], flush=True)
+print("    the watch app was opened", len(opened), "times", flush=True)
 f.close("cancelled")
-watch_sees("No meetup right now", 30)
+check("the watch knows that the meetup is over", lambda: watch_sees("No meetup right now", 30))
 w.picture("w8-over")
+
+
+def whole_and_well():
+    for x, name in ((p, "phone"), (w, "watch")):
+        c = x.crash()
+        assert not c, (name, c[:40])
+
+
+check("no crash on phone and watch", whole_and_well)
 for x, name in ((p, "phone"), (w, "watch")):
-    c = x.crash()
-    assert not c, (name, c[:40])
-print("   ", [x.strip() for x in p.sh("dumpsys gfxinfo app.nearlythere").splitlines() if re.search("Total frames|Janky frames:|percentile", x)][:7])
-ok("no crash on phone and watch")
+    print("   ", name, [l.strip() for l in x.sh("dumpsys gfxinfo app.nearlythere").splitlines() if re.search("Total frames|Janky frames:|percentile", l)][:7])
 for x in meet.friends:
     x.bye()
+if bad:
+    sys.exit(f"{len(bad)} things failed: {bad}")
