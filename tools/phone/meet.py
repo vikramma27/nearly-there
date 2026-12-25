@@ -246,14 +246,14 @@ def guest():
     p.see("It's settled")
     v = f.meetup()["venue"]
     if MAPS in p.sh("pm list packages -e"):
-        p.tap("Show me the way")
+        p.tap("Open my maps app")
         wait("the maps app in front", lambda: MAPS in p.sh("dumpsys activity activities | grep -E 'ResumedActivity'"))
         print("    handed over:", p.sh("dumpsys activity activities | grep -m1 -oE 'dat=(google.navigation|geo):[^ ]*'").strip())
         p.picture("4-maps")
         ok("the way is handed over to the maps app")
         p.sh("pm disable-user --user 0 " + MAPS)
         p.see("It's settled")
-    p.tap("Show me the way")
+    p.tap("Open my maps app")
     p.see("%.6f,%.6f" % (v["lat"], v["lon"]))
     p.picture("4-no-maps")
     ok("no maps app: the exact spot of the database is shown to copy, to 6 decimals")
@@ -296,7 +296,7 @@ def edges():
     p.see("almost neighbours", 40)
     p.picture("2-near")
     ok("almost neighbours: places close by")
-    p.tap("Beach") if p.has("Show all kinds") else None
+    p.tap(p.aside("Beach", "Theatre")) if p.has("Show all kinds") else None
     place = {"id": "n5555555555", "n": "Test place", "lat": 13.0850, "lon": 80.2790}
     me = f.other()
     f.like(place)
@@ -341,7 +341,10 @@ def edges():
     p.see("Hello, Meena")
     ok("left: the friend is told and nothing of me is left in the database")
     p.tap("Settings")
+    p.see("Delete my account and data")
+    assert not any("watch" in t.lower() for t in p.texts()), p.texts()
     p.picture("5-settings")
+    ok("someone without a watch reads nothing about one")
     p.tap("Delete my account and data")
     p.tap("Delete everything")
     p.see("Pick a fair place", 40)

@@ -1,8 +1,11 @@
 package app.nearlythere.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.*
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -33,8 +36,12 @@ fun App(nt: NearlyThere) {
         Box(Modifier.fillMaxSize()) {
             StageBox(stage, Modifier.fillMaxSize())
             AnimatedContent(name, Modifier.fillMaxSize(), { turn() }, contentKey = { it == null }, label = "start") { n -> if (n == null) Welcome(nt, invited != null) else Rooms(nt, n) }
-            // On the picture under the title. At the bottom it lay on the buttons, even on "Stop sharing".
-            SnackbarHost(bar, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = 60.dp)) { Snackbar(it, shape = Bubble, containerColor = Ink.yellow, contentColor = Ink.night) }
+            val guiding by nt.guide.state.collectAsState(); val open by nt.guide.open.collectAsState(); val drive = open && guiding !is Guide.State.Off
+            AnimatedVisibility(drive, enter = fadeIn(tween(420)) + scaleIn(tween(620, easing = FastOutSlowInEasing), 1.12f), exit = fadeOut(tween(300))) { Drive(nt) }
+            // News take the place of the title for a moment. There they cover no button and nobody on the map.
+            SnackbarHost(bar, Modifier.align(Alignment.TopCenter).safeDrawingPadding().widthIn(max = 600.dp).padding(start = if (drive) 12.dp else 58.dp, top = if (drive) 196.dp else 5.dp, end = if (drive) 12.dp else 58.dp)) { n ->
+                Surface(Modifier.fillMaxWidth(), shape = Bubble, color = Ink.yellow, contentColor = Ink.night, shadowElevation = 8.dp) { Text(n.visuals.message, Modifier.heightIn(min = 50.dp).wrapContentHeight().padding(18.dp, 8.dp), style = type.titleSmall) }
+            }
         }
     }
 }

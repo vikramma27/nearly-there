@@ -43,10 +43,13 @@ class TripService : Service() {
             val rough = app.where.allowed != Where.Allowed.EXACT
             var reach: Roads.Reach? = null
             launch { reach = withContext(Dispatchers.Default) { app.data.roads().await()?.to(venue, mode) } }
-            val filter = Filter(rough); val arrival = Arrival(venue); val sender = Sender()
+            val pace = Pace(); val filter = Filter(rough); val arrival = Arrival(venue); val sender = Sender()
             var sentAt = 0L; var mock = false
             fun send(f: Fix, weak: Boolean, force: Boolean) {
-                val e = (reach?.eta(f.spot) ?: Roads.guess(f.spot, venue, mode)).let { if (rough) it.copy(rough = true) else it }
+                val typical = reach?.eta(f.spot) ?: Roads.guess(f.spot, venue, mode)
+                // The first time comes from the roads. Then it follows how fast this trip really goes.
+                if (!rough && !weak && reach != null) pace.take(f.spot, typical.seconds, f.at)
+                val e = typical.copy(seconds = pace.real(typical.seconds), rough = typical.rough || rough)
                 s.mine.value = Session.Mine(f.spot, e, weak, mock)
                 if ((force || sender.due(f)) && s.position(f.spot, e, weak || rough)) { sender.sent(f); sentAt = SystemClock.elapsedRealtime() }
             }

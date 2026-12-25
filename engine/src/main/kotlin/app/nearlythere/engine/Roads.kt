@@ -11,8 +11,8 @@ data class Eta(val seconds: Int, val rough: Boolean = false) {
 
 /**
  * The roads of Tamil Nadu on the phone. No server is asked, so nobody learns where a trip starts and nothing can run out.
- * There is no live traffic: speeds are typical ones for each kind of road, with a short wait at every junction, which makes dense streets slower.
- * The file is written by tools/data/roads.py.
+ * Speeds are typical ones for each kind of road, with a short wait at every junction, which makes dense streets slower. On the way, [Pace] adds the real traffic.
+ * The file is renewed every two hours by data/roads.py in the repository nearly-there-app.
  */
 class Roads private constructor(
     private val lat: IntArray, private val lon: IntArray,
@@ -130,32 +130,6 @@ class Roads private constructor(
         return best
     }
 
-    private class Heap {
-        private var t = FloatArray(1024); private var p = IntArray(1024)
-        var size = 0
-        fun time() = t[0]
-        fun add(time: Float, point: Int) {
-            if (size == t.size) { t = t.copyOf(size * 2); p = p.copyOf(size * 2) }
-            var i = size++
-            while (i > 0) { val u = (i - 1) / 2; if (t[u] <= time) break; t[i] = t[u]; p[i] = p[u]; i = u }
-            t[i] = time; p[i] = point
-        }
-        fun take(): Int {
-            val out = p[0]; size--
-            val lt = t[size]; val lp = p[size]
-            var i = 0
-            while (true) {
-                var c = 2 * i + 1
-                if (c >= size) break
-                if (c + 1 < size && t[c + 1] < t[c]) c++
-                if (t[c] >= lt) break
-                t[i] = t[c]; p[i] = p[c]; i = c
-            }
-            t[i] = lt; p[i] = lp
-            return out
-        }
-    }
-
     /** Points sorted into squares of about 1.1 km, to find the nearest one without looking at all of them. */
     private class Cells(private val lat: IntArray, private val lon: IntArray) {
         private val y0 = (lat.minOrNull() ?: 0) / SIZE; private val x0 = (lon.minOrNull() ?: 0) / SIZE
@@ -208,13 +182,13 @@ class Roads private constructor(
             else -> r and NO_MOTOR == 0
         }
 
-        private fun cost(r: Int, mode: Mode): Float {
-            val m = (r ushr 8).toFloat()
-            return when (mode) {
-                Mode.WALK -> m / WALK.toFloat()
-                Mode.TWO_WHEELER -> m * 3.6f / BIKE[r and 15] + BIKE_JUNCTION
-                else -> m * 3.6f / CAR[r and 15] + CAR_JUNCTION
-            }
+        private fun cost(r: Int, mode: Mode): Float = seconds(r and 15, (r ushr 8).toFloat(), mode)
+
+        /** From one junction to the next on a road of this kind, with the usual wait at its end. */
+        internal fun seconds(kind: Int, m: Float, mode: Mode): Float = when (mode) {
+            Mode.WALK -> m / WALK.toFloat()
+            Mode.TWO_WHEELER -> m * 3.6f / BIKE[kind].coerceAtLeast(5f) + BIKE_JUNCTION
+            else -> m * 3.6f / CAR[kind] + CAR_JUNCTION
         }
 
         /** Buses stop often and have to be waited for. Short hops are walked. */
@@ -275,5 +249,32 @@ class Roads private constructor(
             }
             return Roads(lat, lon, first, to, road)
         }
+    }
+}
+
+/** Hands out the point with the smallest time first. */
+internal class Heap {
+    private var t = FloatArray(1024); private var p = IntArray(1024)
+    var size = 0; private set
+    fun time() = t[0]
+    fun add(time: Float, point: Int) {
+        if (size == t.size) { t = t.copyOf(size * 2); p = p.copyOf(size * 2) }
+        var i = size++
+        while (i > 0) { val u = (i - 1) / 2; if (t[u] <= time) break; t[i] = t[u]; p[i] = p[u]; i = u }
+        t[i] = time; p[i] = point
+    }
+    fun take(): Int {
+        val out = p[0]; size--
+        val lt = t[size]; val lp = p[size]
+        var i = 0
+        while (true) {
+            var c = 2 * i + 1
+            if (c >= size) break
+            if (c + 1 < size && t[c + 1] < t[c]) c++
+            if (t[c] >= lt) break
+            t[i] = t[c]; p[i] = p[c]; i = c
+        }
+        t[i] = lt; p[i] = lp
+        return out
     }
 }

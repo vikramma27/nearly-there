@@ -36,4 +36,4 @@ class Town {
 }
 
 fun venue(id: String, lat: Double, lon: Double, c: Category = Category.CAFE, trust: Trust = Trust.UNVERIFIED, name: String = id, tamil: String? = null) =
-    Venue(id, c, name, Spot(lat, lon), tamil, trust = trust)
+    Venue(id, c, name, Spot(lat, lon), tamil, trust = trust, second = true)

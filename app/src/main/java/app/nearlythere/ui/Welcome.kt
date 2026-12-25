@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import app.nearlythere.Me
 import app.nearlythere.NearlyThere
 import app.nearlythere.R
+import app.nearlythere.engine.Names
 
 @Composable
 fun Welcome(nt: NearlyThere, invited: Boolean) {
@@ -31,7 +32,7 @@ fun Welcome(nt: NearlyThere, invited: Boolean) {
     var name by rememberSaveable { mutableStateOf("") }
     var adult by rememberSaveable { mutableStateOf(false) }
     var tried by rememberSaveable { mutableStateOf(false) }
-    val nameOk = Me.tidy(name).isNotEmpty()
+    val nameOk = Names.tidy(name).isNotEmpty()
     fun go() { tried = true; if (nameOk && adult) nt.me.start(name) }
     // The first letter of the name lights up on the yellow dot while it is being typed.
     val letter = if (nameOk) firstLetter(name) else ""
@@ -43,14 +44,16 @@ fun Welcome(nt: NearlyThere, invited: Boolean) {
         Text(stringResource(R.string.app_name), Modifier.semantics { heading() }, style = type.displaySmall, color = Ink.yellow)
         Text(stringResource(R.string.welcome_line), style = type.titleMedium)
     }) {
-    Surface(shape = Bubble, color = colours.surfaceVariant) { Text(stringResource(R.string.welcome_joke), Modifier.padding(16.dp, 12.dp), style = type.bodyLarge) }
+    // The reason for this app, said by the friend himself.
+    Rise(1) { Row(verticalAlignment = Alignment.Bottom) { Face(firstLetter(stringResource(R.string.welcome_joke)), false, 34.dp); Spacer(Modifier.width(8.dp)); Surface(shape = Bubble, color = colours.card, border = androidx.compose.foundation.BorderStroke(1.dp, colours.outlineVariant)) { Text(stringResource(R.string.welcome_joke), Modifier.padding(16.dp, 11.dp), style = type.bodyLarge) } } }
     Spacer(Modifier.height(16.dp))
     if (invited) Note(stringResource(R.string.invited_note), pic = R.drawable.i_pin, strong = true)
     OutlinedTextField(
-        name, { if (it.length <= 200) name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.name_label)) }, singleLine = true, shape = RoundedCornerShape(16.dp),
+        name, { if (it.length <= 200) name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.name_label)) }, singleLine = true, shape = RoundedCornerShape(20.dp), colors = fieldColours(), textStyle = type.titleLarge,
         isError = tried && !nameOk, supportingText = if (tried && !nameOk) ({ Text(stringResource(R.string.name_needed)) }) else null,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { go() }),
     )
+    Spacer(Modifier.height(8.dp))
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(adult, role = Role.Checkbox) { adult = it }, verticalAlignment = Alignment.CenterVertically) {
         Checkbox(adult, null); Spacer(Modifier.width(12.dp)); Text(stringResource(R.string.adult_label), style = MaterialTheme.typography.bodyLarge)
     }
@@ -58,8 +61,8 @@ fun Welcome(nt: NearlyThere, invited: Boolean) {
     Spacer(Modifier.height(16.dp))
     Big(stringResource(R.string.go_on), onClick = ::go)
     Spacer(Modifier.height(8.dp))
-    Quiet(stringResource(R.string.google_button), enabled = !doing.busy) {
-        if (!adult) tried = true else doing { nt.cloud.google(a)?.let { g -> Me.tidy(name).ifEmpty { Me.tidy(g) }.takeIf { it.isNotEmpty() }?.let(nt.me::start) ?: run { tried = true } } }
+    Quiet(stringResource(R.string.google_button), pic = R.drawable.i_person, enabled = !doing.busy) {
+        if (!adult) tried = true else doing { nt.cloud.google(a)?.let { g -> Names.tidy(name).ifEmpty { Names.tidy(g) }.takeIf { it.isNotEmpty() }?.let(nt.me::start) ?: run { tried = true } } }
     }
     Spacer(Modifier.height(16.dp))
     Text(stringResource(R.string.privacy_line), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.SystemClock
+import android.util.Log
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
@@ -23,19 +24,21 @@ import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.Logger
 import com.google.firebase.database.ValueEventListener
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Something went wrong that the person should be told in plain words. */
 class Trouble(val kind: Kind) : Exception(kind.name) { enum class Kind { OFFLINE, BUSY, NO_SUCH_CODE, EXPIRED, TAKEN, FAILED } }
@@ -56,7 +59,7 @@ class Cloud(private val c: Context) {
     private val fb = FirebaseApp.initializeApp(c, FirebaseOptions.Builder().setApiKey(BuildConfig.FIREBASE_API_KEY).setProjectId("nearly-there-app")
         .setApplicationId("1:679331182335:android:f918bc77df05bdea167eca").setDatabaseUrl("https://nearly-there-app-default-rtdb.asia-southeast1.firebasedatabase.app").build())
     private val auth = FirebaseAuth.getInstance(fb).also { if (BuildConfig.TRIAL) it.useEmulator("10.0.2.2", 9099) }
-    private val db = FirebaseDatabase.getInstance(fb).also { if (BuildConfig.TRIAL) it.useEmulator("10.0.2.2", 9000); it.goOffline() }
+    private val db = FirebaseDatabase.getInstance(fb).also { if (BuildConfig.TRIAL) { it.setLogLevel(Logger.Level.DEBUG); it.useEmulator("10.0.2.2", 9000) }; it.goOffline() }
 
     fun internet(): Boolean {
         val m = c.getSystemService(ConnectivityManager::class.java)
@@ -77,8 +80,8 @@ class Cloud(private val c: Context) {
         auth.signInAnonymously().await().user!!.uid
     }
 
-    /** Firebase has two answers for an account that no longer exists, and packs one of them into a general error. */
-    private fun gone(e: FirebaseException) = e is FirebaseAuthInvalidUserException || "INVALID_REFRESH_TOKEN" in e.message.orEmpty()
+    /** Firebase has several answers for an account that no longer exists, and packs some of them into a general error. */
+    private fun gone(e: FirebaseException) = e is FirebaseAuthInvalidUserException || listOf("INVALID_REFRESH_TOKEN", "USER_NOT_FOUND", "TOKEN_EXPIRED").any { it in e.message.orEmpty() }
 
     /** The Google name, or null when the person closed the window. A guest keeps their account and gets Google added to it. */
     suspend fun google(a: Activity): String? {
@@ -120,7 +123,10 @@ class Cloud(private val c: Context) {
         }
         work.addValueEventListener(l)
         try {
-            limit { watch(".info/connected").first { it == true } }
+            limit {
+                // Firebase gives a stuck attempt half a minute. On a weak network a fresh one is often through in a second.
+                if (withTimeoutOrNull(6_000) { watch(".info/connected").first { it == true } } == null) { Log.w("NearlyThere", "no line yet, once more"); offline(); online(); watch(".info/connected").first { it == true } }
+            }
             (limit { watch(".info/serverTimeOffset").first { it is Number } } as Number).let { clock.set(it.toLong()) }
         } finally { work.removeEventListener(l) }
     }

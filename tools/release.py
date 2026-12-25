@@ -36,11 +36,13 @@ with tempfile.TemporaryDirectory() as d:
     gh("run", "download", str(run["databaseId"]), "-R", CODE, "-n", "apk", "-D", d)
     apk = pathlib.Path(d, "app-release.apk").rename(pathlib.Path(d, "nearly-there.apk"))
     size, digest = apk.stat().st_size, hashlib.sha256(apk.read_bytes()).hexdigest()
+    watch = pathlib.Path(d, "watch-release.apk").rename(pathlib.Path(d, "nearly-there-watch.apk"))
+    watch_digest = hashlib.sha256(watch.read_bytes()).hexdigest()
     today = datetime.date.today()
-    info = {"version": version, "mb": round(size / 1e6), "date": f"{today.day} {today:%B %Y}", "sha256": digest}
+    info = {"version": version, "mb": round(size / 1e6), "date": f"{today.day} {today:%B %Y}", "sha256": digest, "watch": watch_digest, "watch_mb": round(watch.stat().st_size / 1e6)}
     print(json.dumps(info, indent=1), f"\nfrom run {run['databaseId']}, commit {run['headSha'][:7]}, {len(jobs)} jobs passed")
     if "--publish" not in sys.argv:
         sys.exit("Only looked. Add --publish to publish it.")
-    gh("release", "create", "v" + version, str(apk), "-R", SITE, "--title", "Nearly There " + version, "--notes", f"For Android 8 or later.\n\nSHA-256 of the file:\n`{digest}`")
+    gh("release", "create", "v" + version, str(apk), str(watch), "-R", SITE, "--title", "Nearly There " + version, "--notes", f"`nearly-there.apk` is for phones with Android 8 or later, `nearly-there-watch.apk` for Galaxy Watch 4 or later and other watches with Wear OS 3.\n\nSHA-256:\n`{digest}` nearly-there.apk\n`{watch_digest}` nearly-there-watch.apk")
     (ROOT / "site/assets/release.json").write_text(json.dumps(info), encoding="utf-8")
     print("Published. Now commit and push site/assets/release.json in the folder site/.")

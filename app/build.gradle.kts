@@ -14,8 +14,8 @@ android {
         applicationId = "app.nearlythere"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         buildConfigField("String", "FIREBASE_API_KEY", "\"${secret("FIREBASE_API_KEY").ifEmpty { "missing" }}\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT", "\"${secret("GOOGLE_WEB_CLIENT").ifEmpty { "missing" }}\"")
         // Two kinds of phones, and the emulator that GitHub tests on.
@@ -52,6 +52,7 @@ android {
 
 dependencies {
     implementation(project(":engine"))
+    implementation(project(":look"))
     implementation(platform("androidx.compose:compose-bom:2026.01.01"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")
@@ -64,6 +65,10 @@ dependencies {
     implementation("androidx.credentials:credentials:1.6.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
+    // The line to the watch. It runs over Bluetooth and costs nothing.
+    implementation("com.google.android.gms:play-services-wearable:20.0.1")
+    // Google's way to open an app on the watch from the phone.
+    implementation("androidx.wear:wear-remote-interactions:1.2.0")
     // The plain "android-sdk" draws only with Vulkan and crashes on phones without it.
     implementation("org.maplibre.gl:android-sdk-opengl:13.8.1")
 }

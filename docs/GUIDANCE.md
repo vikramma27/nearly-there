@@ -2,12 +2,12 @@
 
 Wish of the owner, 25 December 2026: "Mappls shows whether to take the highway above or the service road below. Crack this kind of navigation so users don't miss important turns or track changes."
 
-**State:** designed, with a model that can be driven. Not in the app yet. Version 1 hands over to the person's own maps app, as the PRD asks (R9). This is meant for the version after it.
+**State:** built for version 1.1, in both the phone's app and the watch's. The results of the tests stand in `TRACKER.md`. It is marked "trial" until step 6 below has passed. The button for the person's own maps app stays (R9).
 **Model:** open `docs/guidance-model.html` in a browser. Real roads at the Koyambedu Flyover, Chennai.
 
 ## What the map data can carry
 
-Counted with `tools/data/forks.py` on the Tamil Nadu extract of 25 December 2026 (every place where a driver on a big road has two or more ways ahead within 45 degrees):
+Counted with `data/forks.py` (repository `nearly-there-app`) on the Tamil Nadu extract of 25 December 2026 (every place where a driver on a big road has two or more ways ahead within 45 degrees):
 
 | | Forks | One way goes up | One way goes down (underpass) | Up and beside less than 30 m apart |
 |---|---|---|---|---|
@@ -24,7 +24,7 @@ Counted with `tools/data/forks.py` on the Tamil Nadu extract of 25 December 2026
 
 ## The idea: up or below, not left or right
 
-1. **The sign.** One yellow card with two roads in it. The one to take is thick with an arrow, the other pale. It reads at a glance: *Take the flyover* or *Stay below*. The flyover's name if the map has it, then which of the two roads: right-hand or left-hand.
+1. **The sign.** One yellow card with two roads in it. The one to take is thick with an arrow, the other pale. It reads at a glance: *Take the flyover* or *Stay below*. The flyover's name if the map has it, then which of the two roads: right-hand or left-hand. Some flyovers part on their top, like Anna Flyover in Chennai. Someone who is already up there reads *Stay on the flyover* or *Leave the flyover*, and in an underpass likewise.
 2. **The fork, drawn on purpose.** From 300 m before the fork the view goes low behind the person. The flyover rises, with pillars and a shadow, and the road below is moved aside so that the fork is plain to see. Only the way to take glows.
 3. **The voice.** Three times: about 800 m before, about 300 m before, and at the fork. Always the same words, up or below. The warning against the wrong road comes first: "Do not go up. Stay below the flyover." Spoken by the phone itself, in Tamil or English, without a network.
 4. **Quiet in between.** A card for every bend teaches people to ignore cards. Only forks, real turns and U-turns speak.
@@ -49,7 +49,7 @@ These are weighed together. While they do not agree, the app does not pretend: i
 
 | Step | Work | Done when |
 |---|---|---|
-| 1 | Road file with bends, names, above/below and one-way slip roads | Measured on 25 December 2026: about 3 MB more for the bends and names of all roads down to tertiary (82,219 roads, 6,051 names). Streets come on top. Limit: 10 MB more in the app |
+| 1 | Road file with bends, names, above/below and one-way slip roads | `guide.ntr`, 15.9 MB: every street of Tamil Nadu with bends, names, heights, one-way rules and forbidden turns, and the service roads beside big roads. It is above the limit of 10 MB set at first; see `DECISIONS.md` |
 | 2 | Way as a list of steps, with forks found as in `forks.py` | The 266 flyover forks of Chennai give the right sentence, both ways |
 | 3 | Following the way, noticing a wrong road, new way in under 2 s | Recorded drives played back on GitHub's phones, also with 15 m of GPS error |
 | 4 | Above or below from air pressure and way | Played-back drives; never says a level it does not know |

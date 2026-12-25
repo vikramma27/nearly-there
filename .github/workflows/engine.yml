@@ -23,6 +23,9 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v5
         with: { gradle-version: "9.9.2" }
+      - run: gradle --console=plain :engine:checker
+      - uses: actions/upload-artifact@v4
+        with: { name: check, path: engine/build/libs/check.jar, retention-days: 30 }
       - run: gradle --console=plain :engine:test
       - if: always()
         run: |

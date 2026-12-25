@@ -7,9 +7,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.lifecycleScope
 import app.nearlythere.engine.Invite
 import app.nearlythere.ui.App
 import app.nearlythere.ui.Look
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val nt get() = application as NearlyThere
@@ -27,6 +29,6 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); invite(intent) }
     private fun invite(i: Intent?) { i?.data?.toString()?.let(Invite::find)?.let { nt.invited.value = it } }
 
-    override fun onStart() { super.onStart(); nt.visible = true; nt.notices.clear() }
+    override fun onStart() { super.onStart(); nt.visible = true; nt.notices.clear(); lifecycleScope.launch { nt.live.look() } }
     override fun onStop() { nt.visible = false; super.onStop() }
 }

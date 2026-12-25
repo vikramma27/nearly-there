@@ -21,13 +21,14 @@ class Notices(private val c: Context) {
         val w = words
         c.getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(
             NotificationChannel(TRIP, w.getString(R.string.channel_trip), NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(GUIDE, w.getString(R.string.channel_guide), NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(NEWS, w.getString(R.string.channel_news), NotificationManager.IMPORTANCE_HIGH),
         ))
     }
 
     private fun open() = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     private fun tap(action: String) = PendingIntent.getService(c, action.hashCode(), Intent(c, TripService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE)
-    private fun base(channel: String) = NotificationCompat.Builder(c, channel).setSmallIcon(R.drawable.ic_stat).setColor(0xFF17153B.toInt()).setContentIntent(open())
+    private fun base(channel: String) = NotificationCompat.Builder(c, channel).setSmallIcon(app.nearlythere.look.R.drawable.ic_stat).setColor(0xFF17153B.toInt()).setContentIntent(open())
 
     /** Stays for as long as the position is shared, and says so. */
     fun trip(friend: String, sharing: Boolean, mine: Eta?, theirs: Int?): android.app.Notification {
@@ -40,6 +41,15 @@ class Notices(private val c: Context) {
             .apply { if (sharing) { addAction(R.drawable.i_stop, w.getString(R.string.stop_sharing), tap(TripService.STOP)); addAction(R.drawable.i_check, w.getString(R.string.im_here), tap(TripService.HERE)) } }.build()
     }
 
+    /** Stays for as long as the directions run. Null while they are being worked out. */
+    fun guiding(next: String?): android.app.Notification {
+        channels()
+        val w = words; val end = PendingIntent.getService(c, 77, Intent(c, GuideService::class.java).setAction(GuideService.STOP), PendingIntent.FLAG_IMMUTABLE)
+        return base(GUIDE).setContentTitle(next ?: w.getString(R.string.g_preparing)).setContentText(w.getString(R.string.g_notice)).setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE).setCategory(NotificationCompat.CATEGORY_NAVIGATION).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .addAction(R.drawable.i_close, w.getString(R.string.g_end), end).build()
+    }
+
     @SuppressLint("MissingPermission")
     fun say(s: Session.Said) {
         if (!allowed) return
@@ -49,7 +59,7 @@ class Notices(private val c: Context) {
     fun clear() { for (a in Alert.entries) m.cancel(a.ordinal + 10) }
 
     companion object {
-        const val TRIP = "trip"; const val NEWS = "news"
+        const val TRIP = "trip"; const val NEWS = "news"; const val GUIDE = "guide"
 
         fun say(c: Context, e: Eta): String {
             val m = e.minutes

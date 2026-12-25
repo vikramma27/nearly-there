@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The watch looks for a phone that says this about itself. Nothing in the code points here, so it must be kept by name. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@array/android_wear_capabilities">
+    <string-array name="android_wear_capabilities" translatable="false"><item>nearly_there_phone</item></string-array>
+</resources>
