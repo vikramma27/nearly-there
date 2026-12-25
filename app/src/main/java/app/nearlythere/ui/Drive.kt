@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -207,10 +208,10 @@ private fun City3D(on: Guide.State.On?, first: Spot?, whole: Boolean, head: Int,
     }
     // The roads around the person, renewed every few hundred metres.
     val part = on?.let { (it.now.at / 260).toInt() } ?: 0
-    LaunchedEffect(scene, part, ready) {
+    val tamil = LocalConfiguration.current.locales[0].language == "ta"
+    LaunchedEffect(scene, part, tamil, ready) {
         if (scene == null || !ready) return@LaunchedEffect
         val t = System.nanoTime(); val at = part * 260f + 130
-        val tamil = c.resources.configuration.locales[0].language == "ta"
         val (streets, solid, names) = withContext(Dispatchers.Default) { val p = scene.route.at(at); val (s, b) = scene.around(p.x, p.y, 950f); val n = scene.way.net.plane; Triple(Geo.strips(n, s), Geo.blocks(n, b), Geo.names(n, scene.labels(s), tamil)) }
         put("streets", streets); put("solid", solid); put("names", names); android.util.Log.i("NearlyThere", "picture: ${streets.length / 1000 + solid.length / 1000} KB in ${(System.nanoTime() - t) / 1_000_000} ms")
     }

@@ -124,7 +124,9 @@ private fun Face(line: Line, asleep: Boolean) {
                         Kind.BOTH -> if (g != null) { Burst(true, asleep); Column(Modifier.fillMaxWidth(.76f).padding(top = 58.dp), horizontalAlignment = Alignment.CenterHorizontally) { Say(c.getString(R.string.both), wide(23, 34, Ink.yellow)); Say(g.place, style(14, 21, 400, soft)) } }
                         Kind.NOTE -> Note(c, reach, g.takeIf { !gone }, asleep)
                     }
-                    if (gone && k != Kind.NOTE) Say(c.getString(R.string.no_phone), style(12, 18, 600, Ink.night), Modifier.align(Alignment.TopCenter).padding(top = 34.dp).clip(RoundedCornerShape(9.dp)).background(Ink.yellow).padding(8.dp, 1.dp), 1)
+                    // Without a word, someone away from known roads would wonder where the directions went.
+                    val word = if (gone) R.string.no_phone else if (g?.turn?.lost == true) R.string.lost else null
+                    if (word != null && (k == Kind.WAY || k == Kind.RACE || gone && k != Kind.NOTE)) Say(c.getString(word), style(12, 18, 600, Ink.night), Modifier.align(Alignment.TopCenter).padding(top = 34.dp).clip(RoundedCornerShape(9.dp)).background(Ink.yellow).padding(8.dp, 1.dp), 1)
                 }
             }
             if (g != null && g.phase == Glance.Phase.TRIP && !gone) {
