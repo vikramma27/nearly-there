@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Flyover guidance model: Koyambedu</title>
+<style>:root{--fill-primary:#17153B;--on-primary:#fff;--text-secondary:#555}body{font:16px/1.5 system-ui,sans-serif;margin:16px}button{padding:10px;border-radius:10px;border:1px solid #888;background:none;font:inherit}.sr-only{position:absolute;clip-path:inset(50%)}</style>
+<!-- Roads: (c) OpenStreetMap contributors. Heights are drawn, not measured: OpenStreetMap only says which road is above. -->
+<h2 class="sr-only">Drivable model of flyover guidance at the Koyambedu Flyover in Chennai: choose the flyover or the road below and move along the way.</h2>
+<style>
+.g{display:flex;flex-wrap:wrap;gap:24px;padding:1rem 0;align-items:center;justify-content:center}
+.ph{position:relative;width:300px;height:580px;border-radius:34px;overflow:hidden;background:#17153B;border:7px solid #0C0B22;flex:none}
+.ph canvas{display:block;width:100%;height:100%}
+.sign{position:absolute;left:10px;right:10px;top:10px;border-radius:20px 20px 20px 5px;background:#FFC93C;color:#17153B;padding:12px 14px;display:flex;gap:12px;align-items:center}
+.sign svg{flex:none}.sign b{display:block;font-weight:500;font-size:20px;line-height:1.2}.sign span{font-size:14px;line-height:1.35;display:block}
+.say{position:absolute;left:10px;right:10px;bottom:12px;color:#fff;font-size:14px;line-height:1.45;background:#0C0B22;border-radius:14px;padding:9px 12px;min-height:40px}
+.ct{flex:1 1 220px;max-width:300px;display:grid;gap:18px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two button[aria-pressed=true]{background:var(--fill-primary);color:var(--on-primary)}
+.ct label{font-size:14px;color:var(--text-secondary);display:flex;justify-content:space-between}
+</style>
+<div class="g">
+<div class="ph"><canvas id="c" role="img" aria-label="Driver's view of the fork at Koyambedu"></canvas>
+<div class="sign"><svg id="ic" width="58" height="58" viewBox="0 0 58 58" aria-hidden="true"></svg><div><b id="t1"></b><span id="t2"></span></div></div>
+<div class="say" id="say"></div></div>
+<div class="ct">
+<div class="two"><button id="bu" aria-pressed="true">Flyover</button><button id="bd" aria-pressed="false">Road below</button></div>
+<div><label for="s"><span>Position</span><span id="so"></span></label><input type="range" id="s" min="-900" max="420" step="1" value="-240" style="width:100%"></div>
+<button id="pl">Drive</button>
+</div></div>
+<script>
+const B=[457,-511,448,-458,446,-450,443,-441,441,-437,420,-390,394,-354,383,-337,367,-318,362,-311,339,-283,268,-197,247,-173,207,-144,137,-97,0,0],PRE=[456,-781,458,-764,463,-699,465,-668,466,-656,464,-629];
+const U=[0,0,-8,6,-14,10,-128,85,-248,162,-322,215,-361,246,-414,292,-505,375,-562,427,-638,493],D=[0,0,-16,3,-80,44,-163,98,-182,110,-259,160,-328,208,-350,225,-361,236,-405,273,-418,285,-427,294,-501,364,-536,397,-562,419,-630,477];
+const SPREAD=17; // metres the road below is moved aside, so that the fork can be seen
+const pair=a=>a.reduce((r,v,i)=>(i%2?r[r.length-1].push(v):r.push([v]),r),[]);
+function dense(p){const o=[];let L=0;for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(l/7));for(let k=0;k<n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n,L+l*k/n]);L+=l}o.push([...p[p.length-1],L]);return o}
+const pre=dense(pair(PRE.concat(B))),tot=pre[pre.length-1][2],sm=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
+const bef=pre.map(q=>[q[0],q[1],0,q[2]-tot]),up=dense(pair(U)).map(q=>[q[0],q[1],11*sm((q[2]-8)/105),q[2]]),low=dense(pair(D)).map((q,i,a)=>{const n=a[Math.min(i+1,a.length-1)],m=a[Math.max(i-1,0)],l=Math.hypot(n[0]-m[0],n[1]-m[1])||1,o=SPREAD*sm(q[2]/75);return[q[0]-(n[1]-m[1])/l*o,q[1]+(n[0]-m[0])/l*o,0,q[2]]});
+const back=[];for(let i=0;i<low.length;i+=1){const q=low[i];back.push([q[0]+24,q[1]+30,0,q[3]])}
+const cv=document.getElementById('c'),g=cv.getContext('2d'),W=286,H=566,R=Math.min(2,devicePixelRatio||1);cv.width=W*R;cv.height=H*R;
+let way='up',s=-240,run=false,last=0,look=null;const E=i=>document.getElementById(i);
+const at=(p,x)=>{let i=p.findIndex(q=>q[3]>=x);if(i<0)i=p.length-1;if(i<1)i=1;const a=p[i-1],b=p[i],t=Math.max(0,Math.min(1,(x-a[3])/((b[3]-a[3])||1)));return[0,1,2].map(k=>a[k]+(b[k]-a[k])*t)};
+const line=()=>bef.slice(0,-1).concat(way==='up'?up:low);
+let cam;function aim(){const L=line(),c=at(L,s),f=at(L,s+60),h=Math.atan2(f[1]-c[1],f[0]-c[0]);if(look===null)look=h;look=h;const n=sm(1-Math.abs(s+20)/260),b=52-10*n,z=27-6*n;const p=[c[0]-Math.cos(h)*b,c[1]-Math.sin(h)*b,c[2]+z],pt=-.36+.05*n;cam={p,f:[Math.cos(h)*Math.cos(pt),Math.sin(h)*Math.cos(pt),Math.sin(pt)],r:[Math.sin(h),-Math.cos(h),0],u:[-Math.cos(h)*Math.sin(pt),-Math.sin(h)*Math.sin(pt),Math.cos(pt)]};return c}
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],pr=q=>{const v=[q[0]-cam.p[0],q[1]-cam.p[1],q[2]-cam.p[2]],d=dot(v,cam.f);return[W/2+dot(v,cam.r)/d*330,H*.56-dot(v,cam.u)/d*330,d]};
+function band(p,w,col,dz=0,off=0){g.fillStyle=col;for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=(b[1]-a[1])/l,ny=-(b[0]-a[0])/l,q=[[a,off-w],[b,off-w],[b,off+w],[a,off+w]].map(([m,o])=>pr([m[0]+nx*o,m[1]+ny*o,m[2]+dz]));if(q.some(z=>z[2]<4)||q[0][2]>620)continue;g.beginPath();q.forEach((z,k)=>k?g.lineTo(z[0],z[1]):g.moveTo(z[0],z[1]));g.closePath();g.fill();g.strokeStyle=col;g.lineWidth=.6;g.stroke()}}
+function wall(p){for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i];if(b[2]<.4)continue;const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=(b[1]-a[1])/l,ny=-(b[0]-a[0])/l;for(const o of[-5,5]){const q=[[a,a[2]],[b,b[2]],[b,Math.max(0,b[2]-1.7)],[a,Math.max(0,a[2]-1.7)]].map(([m,z])=>pr([m[0]+nx*o,m[1]+ny*o,z]));if(q.some(z=>z[2]<4))continue;g.fillStyle='#8E86F0';g.beginPath();q.forEach((z,k)=>k?g.lineTo(z[0],z[1]):g.moveTo(z[0],z[1]));g.closePath();g.fill()}if(i%5===0&&b[2]>3){const t=pr([b[0],b[1],b[2]-1.7]),f=pr([b[0],b[1],0]);if(t[2]>4){g.strokeStyle='#4A4590';g.lineWidth=Math.max(1,900/t[2]);g.beginPath();g.moveTo(t[0],t[1]);g.lineTo(f[0],f[1]);g.stroke()}}}}
+function draw(){const c=aim();g.setTransform(R,0,0,R,0,0);g.fillStyle='#17153B';g.fillRect(0,0,W,H);const hz=H*.56-Math.tan(.33)*330;g.fillStyle='#201D4B';g.fillRect(0,hz,W,H);
+const U1=way==='up',road='#3A3677',dim='#4A4590';band(back,5,'#2B2862');band(bef,8,road);band(low,6,road);const sh=up.filter(q=>q[2]>.5).map(q=>[q[0],q[1],0,q[3]]);band(sh,5.5,'#15133A',.02);
+if(!U1){band(bef,2.6,'#FFC93C',.05);band(low,2.6,'#FFC93C',.05)}
+const car=()=>{const q=pr(c);if(q[2]<4)return;g.fillStyle='#fff';g.beginPath();g.arc(q[0],q[1],15,0,7);g.fill();g.fillStyle='#E8452C';g.beginPath();g.arc(q[0],q[1],12,0,7);g.fill();g.fillStyle='#fff';g.beginPath();g.moveTo(q[0],q[1]-7);g.lineTo(q[0]+5.5,q[1]+5);g.lineTo(q[0],q[1]+2);g.lineTo(q[0]-5.5,q[1]+5);g.fill()};
+if(!U1)car();g.globalAlpha=U1?1:.55;wall(up);band(up,5,U1?'#5B54B0':dim);g.globalAlpha=1;
+if(U1){band(bef,2.6,'#FFC93C',.05);band(up,2.6,'#FFC93C',.1);car()}
+const d=Math.max(0,-s),n=d>120?Math.round(d/50)*50:Math.round(d/10)*10;
+const T=U1?['Take the flyover','Koyambedu Flyover, right-hand road']:['Stay below','Not onto the flyover, left-hand road'];
+E('t1').textContent=s<8?T[0]:U1?'You are on the flyover':'You are below it';E('t2').textContent=s<8?(n>0?'In '+n+' m. ':'Now. ')+T[1]:U1?'Koyambedu Flyover':'Jawaharlal Nehru Road';
+E('ic').innerHTML=`<path d="M8 50 H50" stroke="#17153B" stroke-opacity="${U1?.28:1}" stroke-width="${U1?5:8}" stroke-linecap="round"/><path d="M8 40 C24 40 24 16 50 14" fill="none" stroke="#17153B" stroke-opacity="${U1?1:.28}" stroke-width="${U1?8:5}" stroke-linecap="round"/>${U1?'<path d="M41 5 L52 14 L42 24" fill="none" stroke="#17153B" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>':'<path d="M43 42 L52 50 L43 58" fill="none" stroke="#17153B" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'}`;
+E('say').textContent=s<-820?'Voice: quiet':s<-320?`Voice: "In ${Math.round(d/100)*100} metres, ${U1?'go up onto the flyover':'do not go up. Stay below the flyover'}."`:s<-60?`Voice: "${U1?'Right-hand road, up the flyover':'Left-hand road, below the flyover'}."`:s<8?`Voice: "Now ${U1?'up':'stay below'}."`:'Voice: quiet';
+E('so').textContent=s<0?Math.round(-s)+' m before the fork':Math.round(s)+' m after it';E('s').value=s;cv.setAttribute('aria-label',"Driver's view of the fork at Koyambedu: "+E('t1').textContent+', '+E('t2').textContent)}
+function step(t){if(!run)return;if(last)s+=Math.min(.05,(t-last)/1000)*62;last=t;if(s>=420){s=420;stop()}draw();if(run)requestAnimationFrame(step)}
+function stop(){run=false;last=0;E('pl').textContent='Drive'}
+E('pl').onclick=()=>{if(run)return stop();if(s>=415)s=-900;run=true;last=0;E('pl').textContent='Pause';requestAnimationFrame(step)};
+E('s').oninput=e=>{stop();s=+e.target.value;draw()};
+for(const[b,w]of[['bu','up'],['bd','low']])E(b).onclick=()=>{way=w;E('bu').setAttribute('aria-pressed',w==='up');E('bd').setAttribute('aria-pressed',w==='low');draw()};
+draw();
+</script>
+</html>
