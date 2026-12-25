@@ -199,6 +199,22 @@ class GuideTest {
         assertEquals(listOf(Sign.Kind.UP, Sign.Kind.RIGHT, Sign.Kind.ARRIVE), kinds(way(s, s.spot(0, -1000), s.spot(699, 126))))
     }
 
+    @Test fun `an exit on top of a flyover`() {
+        // As on Anna Flyover in Chennai: half way across, a ramp leads down to the left.
+        val s = Streets(); val a = s.place(0, -1000); val b = s.place(0, 0); val u = s.place(0, 60); val x = s.place(0, 400); val v = s.place(0, 700); val z = s.place(0, 1500); val d = s.place(-12, 480); val e = s.place(-14, 1500); val l = s.place(-9, 1500)
+        s.road(a, b, u, kind = 1, oneWay = true).road(u, x, v, kind = 1, level = 1, oneWay = true, flyover = "Anna Flyover").road(v, z, kind = 1, oneWay = true).road(x, d, e, kind = 2, oneWay = true).road(b, l, kind = 4, bends = listOf(-9 to 50))
+        val on = way(s, s.spot(0, -1000), s.spot(0, 1499)); assertEquals(listOf(Sign.Kind.UP, Sign.Kind.UP, Sign.Kind.ARRIVE), kinds(on)); assertEquals(listOf(false, true, false), on.signs.map { it.on }); assertEquals(Side.RIGHT, on.signs[1].side)
+        val off = way(s, s.spot(0, -1000), s.spot(-14, 1499)); assertEquals(listOf(Sign.Kind.UP, Sign.Kind.BELOW, Sign.Kind.ARRIVE), kinds(off)); assertEquals(listOf(false, true, false), off.signs.map { it.on }); assertEquals(Side.LEFT, off.signs[1].side)
+    }
+
+    @Test fun `one corner drawn with two bends is one turn, and a wide U-turn is one U-turn`() {
+        val s = Streets(); val a = s.place(0, 0); val b = s.place(0, 400); val c = s.place(-6, 404); val d = s.place(-300, 390); val e = s.place(0, 800); val f = s.place(-6, 800)
+        s.road(a, b, e).road(b, c, d).road(c, f, kind = 6); assertEquals(listOf(Sign.Kind.LEFT, Sign.Kind.ARRIVE), kinds(way(s, s.spot(0, 0), s.spot(-299, 390))))
+        // As on Anna Salai: over the strip at an angle, so that both corners look like a U-turn of their own.
+        val t = Streets(); val g = t.place(0, 0); val h = t.place(0, 500); val i = t.place(0, 1000); val j = t.place(14, 1000); val k = t.place(14, 492); val m = t.place(14, 0)
+        t.road(g, h, i, oneWay = true, kind = 1).road(j, k, m, oneWay = true, kind = 1).road(h, k); assertEquals(listOf(Sign.Kind.U_TURN, Sign.Kind.ARRIVE), kinds(way(t, t.spot(0, 0), t.spot(40, 200))))
+    }
+
     @Test fun `a crooked piece on the way straight on is no turn`() {
         // Seven metres to the side, where a small street joins, and then on as before.
         val s = Streets(); val a = s.place(0, -500); val b = s.place(0, 0); val c = s.place(-6, 5); val d = s.place(-6, 600); val e = s.place(-300, 5)

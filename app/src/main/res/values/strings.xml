@@ -267,6 +267,10 @@
     <string name="s_below">Stay below the flyover</string>
     <string name="s_down">Take the underpass</string>
     <string name="s_over">Stay above the underpass</string>
+    <string name="s_on_up">Stay on the flyover</string>
+    <string name="s_on_leave">Leave the flyover</string>
+    <string name="s_on_down">Stay in the underpass</string>
+    <string name="s_on_out">Leave the underpass</string>
     <string name="s_keep_left">Keep left</string>
     <string name="s_keep_right">Keep right</string>
     <string name="s_arrive">Your place</string>
@@ -291,4 +295,14 @@
     <string name="v_new_way">Here is a new way.</string>
     <string name="v_are_up">You are on the flyover.</string>
     <string name="v_are_below">You are below the flyover.</string>
+    <!-- The watch. Shown only when one is connected. -->
+    <string name="w_title">Your watch</string>
+    <string name="w_opens">Open there when directions start</string>
+    <string name="w_opens_why">The watch then shows the next turn and buzzes before it.</string>
+    <string name="w_buzz">Buzz before each turn</string>
+    <string name="w_show">Show on the watch</string>
+    <string name="w_shown">Look at your wrist</string>
+    <string name="w_failed">The watch did not answer. Open Nearly There on it yourself.</string>
+    <string name="w_without">Your watch can show the next turn too. Nearly There is not on it yet.</string>
+    <string name="w_how">How to get it there</string>
 </resources>

@@ -80,7 +80,7 @@ def host():
     assert p.answer(True), "Android did not ask for the location"
     p.see("Starting point set")
     p.picture("2-create")
-    p.tap("Café")
+    p.tap(p.aside("Café", "Theatre"))
     time.sleep(max(0, began + 75 - time.time()))  # Firebase hangs up after a minute without work
     p.tap("Make the invite")
     for turned in (1, 0):  # the phone is turned while the invite is made, so the form is built anew twice
@@ -296,7 +296,7 @@ def edges():
     p.see("almost neighbours", 40)
     p.picture("2-near")
     ok("almost neighbours: places close by")
-    p.tap("Beach") if p.has("Show all kinds") else None
+    p.tap(p.aside("Beach", "Theatre")) if p.has("Show all kinds") else None
     place = {"id": "n5555555555", "n": "Test place", "lat": 13.0850, "lon": 80.2790}
     me = f.other()
     f.like(place)
@@ -340,7 +340,10 @@ def edges():
     p.see("Hello, Meena")
     ok("left: the friend is told and nothing of me is left in the database")
     p.tap("Settings")
+    p.see("Delete my account and data")
+    assert not any("watch" in t.lower() for t in p.texts()), p.texts()
     p.picture("5-settings")
+    ok("someone without a watch reads nothing about one")
     p.tap("Delete my account and data")
     p.tap("Delete everything")
     p.see("Pick a fair place", 40)

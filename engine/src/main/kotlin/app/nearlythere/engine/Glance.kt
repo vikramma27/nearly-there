@@ -131,6 +131,10 @@ object Air2Wrist {
     const val GLANCE = "/nearly/glance"
     /** Phone to watch: a trip begins, one byte, or a [Buzz], one byte. These also reach a watch whose app is closed. */
     const val BEGIN = "/nearly/wake/begin"; const val BUZZ = "/nearly/wake/buzz"; const val END = "/nearly/wake/end"
+    /** This link opens the app on the watch when directions start on the phone, and does nothing else. */
+    const val LINK = "nearlythere-watch://open"
+    /** For the tests only: over the cable the link itself cannot travel. */
+    const val OPEN = "/nearly/wake/open"
     /** Watch to phone: someone is looking, and what they tapped. The watch can never start to share a position. */
     const val HELLO = "/nearly/hello"; const val BYE = "/nearly/bye"; const val HERE = "/nearly/here"; const val STOP = "/nearly/stop"; const val VOICE = "/nearly/voice"; const val END_GUIDE = "/nearly/end-guide"
     /** The names under which the two apps find each other. */
@@ -144,7 +148,7 @@ object Air2Wrist {
  * apps uses it, and it only listens inside the phone itself.
  */
 class Cable(port: Int, serve: Boolean, private val heard: (String, ByteArray) -> Unit) {
-    @Volatile private var out: DataOutputStream? = null
+    @Volatile private var out: DataOutputStream? = null; @Volatile private var sure = false
     init {
         thread(isDaemon = true, name = "cable") {
             val me = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)); var server: ServerSocket? = null
@@ -152,14 +156,18 @@ class Cable(port: Int, serve: Boolean, private val heard: (String, ByteArray) ->
                 try {
                     if (serve && server == null) server = ServerSocket(port, 1, me)
                     (server?.accept() ?: Socket(me, port)).use { s ->
-                        s.tcpNoDelay = true; val i = DataInputStream(s.getInputStream().buffered()); out = DataOutputStream(s.getOutputStream().buffered())
-                        while (true) { val path = i.readUTF(); val b = ByteArray(i.readInt().coerceIn(0, 100_000)); i.readFully(b); heard(path, b) }
+                        // Through two emulators a line can look open although nobody is on the other end. So both sides knock, and who hears nothing begins anew.
+                        s.tcpNoDelay = true; s.soTimeout = 7_000; val i = DataInputStream(s.getInputStream().buffered()); val o = DataOutputStream(s.getOutputStream().buffered()); out = o
+                        thread(isDaemon = true, name = "knock") { while (out === o && send("", ByteArray(0))) Thread.sleep(2_000) }
+                        while (true) { val path = i.readUTF(); val b = ByteArray(i.readInt().coerceIn(0, 100_000)); i.readFully(b); sure = true; if (path.isNotEmpty()) heard(path, b) }
                     }
                 } catch (e: IOException) { }
-                out = null; Thread.sleep(500)
+                out = null; sure = false; Thread.sleep(500)
             }
         }
     }
+    /** Someone is on the other end. */
+    val on get() = sure
     /** Never on the main thread. */
     fun send(path: String, data: ByteArray): Boolean { val o = out ?: return false; return try { synchronized(this) { o.writeUTF(path); o.writeInt(data.size); o.write(data); o.flush() }; true } catch (e: IOException) { false } }
 }

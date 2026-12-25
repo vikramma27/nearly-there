@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -22,6 +23,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -41,8 +43,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.nearlythere.*
 import app.nearlythere.R
 import app.nearlythere.engine.*
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -53,10 +60,6 @@ import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
-import kotlin.math.cos
-import kotlin.math.roundToInt
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 /**
  * The directions: the night city from behind the person, in three dimensions. Flyovers stand on their pillars and the way to take glows on top of them or
@@ -71,11 +74,13 @@ fun DriveScreen(nt: NearlyThere, friend: Triple<String, Eta?, Mode>?, sharing: B
     val v = LocalView.current
     DisposableEffect(Unit) { v.keepScreenOn = true; onDispose { v.keepScreenOn = false } }
     BackHandler(onBack = close)
-    LaunchedEffect(whole) { if (whole) { delay(12_000); whole = false } }
+    LaunchedEffect(whole) { if (whole) { delay(if (BuildConfig.TRIAL) 90_000 else 20_000); whole = false } }
+    val watch by nt.wrist.watch.collectAsState(); val scope = rememberCoroutineScope(); val shown = stringResource(R.string.w_shown); val failed = stringResource(R.string.w_failed)
+    LaunchedEffect(Unit) { while (true) { delay(if (nt.wrist.look() == Wrist.Watch.READY) 30_000 else 60_000) } }
     MaterialTheme(night, typography = type) {
         Box(Modifier.fillMaxSize().background(Ink.night)) {
             val on = s as? Guide.State.On
-            City3D(on, whole, head, foot, Modifier.fillMaxSize().semantics { contentDescription = map })
+            City3D(on, nt.guide.place?.spot, whole, head, foot, Modifier.fillMaxSize().semantics { contentDescription = map })
             Box(Modifier.fillMaxWidth().height(210.dp).background(Brush.verticalGradient(listOf(Ink.night, Ink.night.copy(alpha = .75f), Color.Transparent))))
             Column(Modifier.align(Alignment.TopCenter).widthIn(max = 600.dp).fillMaxWidth().safeDrawingPadding().onSizeChanged { head = it.height }.padding(12.dp, 8.dp)) {
                 when (val x = s) {
@@ -90,11 +95,13 @@ fun DriveScreen(nt: NearlyThere, friend: Triple<String, Eta?, Mode>?, sharing: B
             }
             Column(Modifier.align(Alignment.BottomCenter).widthIn(max = 600.dp).fillMaxWidth()) {
                 if (on != null) Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.End) {
+                    // Only for someone whose watch is there and has the app.
+                    if (watch == Wrist.Watch.READY) { Knob(R.drawable.i_watch, stringResource(R.string.w_show)) { scope.launch { say(if (nt.wrist.show()) shown else failed) } }; Spacer(Modifier.width(10.dp)) }
                     Knob(if (spoken) R.drawable.i_voice else R.drawable.i_voice_off, stringResource(if (spoken) R.string.g_voice_off else R.string.g_voice_on)) { nt.guide.speak(!spoken) }
                     Spacer(Modifier.width(10.dp))
                     Knob(if (whole) R.drawable.i_here else R.drawable.i_whole, stringResource(if (whole) R.string.g_follow else R.string.g_whole)) { whole = !whole }
                 }
-                Surface(Modifier.fillMaxWidth().onSizeChanged { foot = it.height }, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = colours.surface, contentColor = colours.onSurface) {
+                Surface(Modifier.fillMaxWidth().onSizeChanged { foot = it.height }, shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), color = colours.surface, contentColor = colours.onSurface) {
                     Column(Modifier.navigationBarsPadding().padding(20.dp, 16.dp, 20.dp, 12.dp)) {
                         if (on != null) Times(on, friend)
                         Row(Modifier.fillMaxWidth().padding(top = if (on != null) 10.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -132,7 +139,7 @@ private fun Card(x: Guide.State.On) {
                 SignPic(g.kind, g.exit, Modifier.size(78.dp)); Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     // Only the newest sign counts down; the one that slides away keeps its words.
-                    if (!x.arrived) Text(Words.distance(c, if (g == sign) Caller.round(x.now.gap) else 0), style = type.headlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight(750)))
+                    if (!x.arrived) Text(Words.distance(c, if (g == sign) Caller.round(x.now.gap) else 0), style = type.headlineMedium)
                     Text(if (g == sign) title else Words.title(c, g), style = type.titleLarge)
                     val d = if (g == sign) detail else Words.detail(c, g, x.place.name)
                     if (d.isNotEmpty()) Text(d, style = type.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -163,11 +170,11 @@ private fun Times(x: Guide.State.On, friend: Triple<String, Eta?, Mode>?) {
 private class Seen { var map: MapLibreMap? = null; var at = 0f; var scene: Picture? = null; var aim: Aim? = null; var turned = 1f; var whole = true; var began = 0L }
 
 @Composable
-private fun City3D(on: Guide.State.On?, whole: Boolean, head: Int, foot: Int, modifier: Modifier) {
+private fun City3D(on: Guide.State.On?, first: Spot?, whole: Boolean, head: Int, foot: Int, modifier: Modifier) {
     val c = LocalContext.current; val seen = remember { Seen() }; var ready by remember { mutableStateOf(false) }; val moving = rememberMoving()
     val view = remember {
         MapLibre.getInstance(c)
-        MapView(c, MapLibreMapOptions.createFromAttributes(c).textureMode(true).compassEnabled(false).rotateGesturesEnabled(false).tiltGesturesEnabled(false).scrollGesturesEnabled(false).zoomGesturesEnabled(false).doubleTapGesturesEnabled(false).quickZoomGesturesEnabled(false)).apply {
+        MapView(c, MapLibreMapOptions.createFromAttributes(c).textureMode(true).foregroundLoadColor(0xFF17153B.toInt()).camera(CameraPosition.Builder().target(first?.let { LatLng(it.lat, it.lon) }).zoom(13.5).build()).compassEnabled(false).rotateGesturesEnabled(false).tiltGesturesEnabled(false).scrollGesturesEnabled(false).zoomGesturesEnabled(false).doubleTapGesturesEnabled(false).quickZoomGesturesEnabled(false)).apply {
             onCreate(null)
             getMapAsync { m ->
                 seen.map = m; m.setMaxZoomPreference(20.0); m.setMaxPitchPreference(60.0)
@@ -249,7 +256,9 @@ private fun City3D(on: Guide.State.On?, whole: Boolean, head: Int, foot: Int, mo
             me.value = Me3D(Offset(((w / 2 + ax * f) * d).toFloat(), ((y - (ay * cos(tilt) + up * sin(tilt)) * f) * d).toFloat()), turn(a.bearing, p.heading), a.tilt, t)
         }
     }
-    Box(modifier) { AndroidView({ view }, Modifier.fillMaxSize()); Canvas(Modifier.fillMaxSize()) { me.value?.let { person(it) } } }
+    // Until the first picture of the city is there, the night is seen, not an empty sheet.
+    val lit by animateFloatAsState(if (ready) 1f else 0f, tween(500), label = "lit")
+    Box(modifier) { AndroidView({ view }, Modifier.fillMaxSize().graphicsLayer { alpha = lit }); Canvas(Modifier.fillMaxSize()) { me.value?.let { person(it) } } }
 }
 
 private class Me3D(val at: Offset, val turn: Float, val tilt: Float, val time: Long)

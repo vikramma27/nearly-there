@@ -2,6 +2,7 @@ package app.nearlythere.watch
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
@@ -64,8 +65,13 @@ class WatchActivity : ComponentActivity() {
     private val asleep = MutableStateFlow(false)
     private val line get() = (application as Watch).line
 
+    /** Opened by the phone: the screen lights up, once. */
+    private fun light(i: Intent?) { if (i?.action == Intent.ACTION_VIEW) { setTurnScreenOn(true); lifecycleScope.launch { delay(3_000); setTurnScreenOn(false) } } }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); light(intent) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        light(intent)
         lifecycle.addObserver(AmbientLifecycleObserver(this, object : AmbientLifecycleObserver.AmbientLifecycleCallback {
             override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) { asleep.value = true }
             override fun onExitAmbient() { asleep.value = false }

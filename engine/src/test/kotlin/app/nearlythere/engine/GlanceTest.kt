@@ -71,6 +71,16 @@ class GlanceTest {
         for (b in Buzz.entries) { assertEquals(b.times.size, b.strengths.size); assertTrue(b.times.sum() < 1200); assertTrue(b.strengths.all { it in 0..255 }) }
     }
 
+    @Test fun `the test cable notices when nobody is on the other end`() {
+        // Something accepts the line and then says nothing, like a forwarded port whose app has not started.
+        val port = 5642; val deaf = java.net.ServerSocket(port, 5, java.net.InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))); val first = LinkedBlockingQueue<java.net.Socket>()
+        kotlin.concurrent.thread(isDaemon = true) { runCatching { first += deaf.accept() } }
+        val b = Cable(port, false) { _, _ -> }; assertNotNull(first.poll(3, TimeUnit.SECONDS)); Thread.sleep(300); assertFalse(b.on)
+        deaf.close(); val heard = LinkedBlockingQueue<String>(); val a = Cable(port, true) { p, _ -> heard += p }
+        val until = System.nanoTime() + 15_000_000_000; while (!a.on || !b.on) { assertTrue("still deaf", System.nanoTime() < until); Thread.sleep(100) }
+        assertTrue(b.send(Air2Wrist.HELLO, ByteArray(0))); assertEquals(Air2Wrist.HELLO, heard.poll(3, TimeUnit.SECONDS))
+    }
+
     @Test fun `the test cable carries both ways`() {
         val phone = LinkedBlockingQueue<String>(); val watch = LinkedBlockingQueue<Glance>(); val port = 5641
         val a = Cable(port, true) { p, _ -> phone += p }; val b = Cable(port, false) { _, d -> watch += Glance.read(d)!! }

@@ -57,7 +57,7 @@ class Guide(private val app: NearlyThere) {
 
     fun start(p: Meetup.Place, m: Mode) {
         place = p; mode = m; _state.value = State.Preparing(p); open.value = true
-        ContextCompat.startForegroundService(app, Intent(app, GuideService::class.java))
+        ContextCompat.startForegroundService(app, Intent(app, GuideService::class.java)); app.wrist.begin()
     }
 
     fun stop() { _state.value = State.Off; open.value = false; app.stopService(Intent(app, GuideService::class.java)) }
@@ -156,8 +156,8 @@ class GuideService : Service() {
     /** Only in the test version: the test drives along the way that the app has found. A published app never writes a place into its log. */
     private fun trace(w: Way) {
         if (!BuildConfig.TRIAL) return
-        val all = (0..(w.long / 15).toInt()).map { w.track.at(it * 15f).let { p -> w.net.plane.spot(p.x, p.y) } }.chunked(50); val name = System.nanoTime() / 1_000_000
-        all.forEachIndexed { i, l -> Log.i("NearlyThere", "route $name $i/${all.size} " + l.joinToString(" ") { String.format(Locale.US, "%.6f,%.6f", it.lat, it.lon) }) }
+        val all = (0..(w.long / 15).toInt()).map { w.track.at(it * 15f).let { p -> w.net.plane.spot(p.x, p.y) to p.z } }.chunked(50); val name = System.nanoTime() / 1_000_000
+        all.forEachIndexed { i, l -> Log.i("NearlyThere", "route $name $i/${all.size} " + l.joinToString(" ") { (s, z) -> String.format(Locale.US, "%.6f,%.6f,%.1f", s.lat, s.lon, z) }) }
         w.signs.forEach { Log.i("NearlyThere", "sign $name ${it.at.toInt()} ${it.kind} ${it.side} ${it.flyover}") }
     }
 
@@ -224,8 +224,9 @@ object Words {
         Sign.Kind.SLIGHT_LEFT -> c.getString(R.string.s_slight_left); Sign.Kind.SLIGHT_RIGHT -> c.getString(R.string.s_slight_right)
         Sign.Kind.SHARP_LEFT -> c.getString(R.string.s_sharp_left); Sign.Kind.SHARP_RIGHT -> c.getString(R.string.s_sharp_right)
         Sign.Kind.U_TURN -> c.getString(R.string.s_u_turn); Sign.Kind.ROUNDABOUT -> c.getString(R.string.s_roundabout, s.exit)
-        Sign.Kind.UP -> c.getString(R.string.s_up); Sign.Kind.BELOW -> c.getString(R.string.s_below)
-        Sign.Kind.DOWN -> c.getString(R.string.s_down); Sign.Kind.OVER -> c.getString(R.string.s_over)
+        // Half way across a flyover there is nothing to take any more, only to stay on or to leave.
+        Sign.Kind.UP -> c.getString(if (s.on) R.string.s_on_up else R.string.s_up); Sign.Kind.BELOW -> c.getString(if (s.on) R.string.s_on_leave else R.string.s_below)
+        Sign.Kind.DOWN -> c.getString(if (s.on) R.string.s_on_down else R.string.s_down); Sign.Kind.OVER -> c.getString(if (s.on) R.string.s_on_out else R.string.s_over)
         Sign.Kind.KEEP_LEFT -> c.getString(R.string.s_keep_left); Sign.Kind.KEEP_RIGHT -> c.getString(R.string.s_keep_right)
         Sign.Kind.ARRIVE -> c.getString(R.string.s_arrive)
     }
@@ -241,7 +242,7 @@ object Words {
 
     fun call(c: Context, k: Call): String {
         val s = k.sign; val far = c.getString(R.string.v_in, spoken(c, k.metres)); val road = name(c, s.name)
-        val main = when (s.kind) {
+        val main = if (s.on) listOf(if (k.stage == Call.Stage.NOW) title(c, s) else "$far ${title(c, s)}", side(c, s.side).orEmpty().takeIf { k.stage != Call.Stage.FAR }.orEmpty()).filter { it.isNotEmpty() }.joinToString(", ") else when (s.kind) {
             // The warning against the wrong road comes first.
             Sign.Kind.UP -> when (k.stage) { Call.Stage.FAR -> "$far ${c.getString(R.string.v_up)}"; Call.Stage.NEAR -> "$far ${c.getString(R.string.v_up)}, ${side(c, s.side).orEmpty()}"; Call.Stage.NOW -> "${c.getString(R.string.v_up_now)}, ${side(c, s.side).orEmpty()}" }
             Sign.Kind.BELOW -> when (k.stage) { Call.Stage.FAR -> "$far ${c.getString(R.string.v_below)}"; Call.Stage.NEAR -> "$far ${c.getString(R.string.v_below)}, ${side(c, s.side).orEmpty()}"; Call.Stage.NOW -> "${c.getString(R.string.v_below_now)}, ${side(c, s.side).orEmpty()}" }

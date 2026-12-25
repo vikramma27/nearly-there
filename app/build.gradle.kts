@@ -67,6 +67,8 @@ dependencies {
     implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
     // The line to the watch. It runs over Bluetooth and costs nothing.
     implementation("com.google.android.gms:play-services-wearable:20.0.1")
+    // Google's way to open an app on the watch from the phone.
+    implementation("androidx.wear:wear-remote-interactions:1.2.0")
     // The plain "android-sdk" draws only with Vulkan and crashes on phones without it.
     implementation("org.maplibre.gl:android-sdk-opengl:13.8.1")
 }

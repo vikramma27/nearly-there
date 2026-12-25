@@ -19,6 +19,8 @@ data class Sign(
     val wrong: List<Int> = emptyList(),
     /** The name of the flyover that goes up here, whether it is taken or not. */
     val flyover: String = "",
+    /** The driver is already up on the flyover, or down in the underpass, when the two roads part. */
+    val on: Boolean = false,
 ) {
     enum class Kind {
         LEFT, RIGHT, SLIGHT_LEFT, SLIGHT_RIGHT, SHARP_LEFT, SHARP_RIGHT, U_TURN, ROUNDABOUT,
@@ -151,7 +153,8 @@ class Way internal constructor(val net: Net, val mode: Mode, val halves: List<In
                 // Roads that run on side by side are easily mistaken. Where they part at once, a side street is not, unless it leaves almost straight ahead.
                 if (gap > 45 && (abs(a) > 45 || abs(a - angle) > if (net.big(first) || net.slip(first)) 40 else 28)) continue
                 val above = if (kind == Sign.Kind.UP || kind == Sign.Kind.OVER) mine else o
-                return Sign(at, kind, nameAfter(i + 1), if (beside(mine, o) > 0) Side.RIGHT else Side.LEFT, signal = signal, wrong = o.halves, flyover = above.halves.firstNotNullOfOrNull { flyover(it).ifEmpty { null } } ?: "")
+                return Sign(at, kind, nameAfter(i + 1), if (beside(mine, o) > 0) Side.RIGHT else Side.LEFT, signal = signal, wrong = o.halves, flyover = above.halves.firstNotNullOfOrNull { flyover(it).ifEmpty { null } } ?: "",
+                    on = net.level(h) * (if (kind == Sign.Kind.UP || kind == Sign.Kind.BELOW) 1 else -1) > 0)
             }
         }
         if (others.isEmpty()) return null
@@ -209,8 +212,11 @@ class Way internal constructor(val net: Net, val mode: Mode, val halves: List<In
             else if (l != null && s.at - l.at < 35) {
                 val right = setOf(Sign.Kind.RIGHT, Sign.Kind.SHARP_RIGHT); val left = setOf(Sign.Kind.LEFT, Sign.Kind.SHARP_LEFT)
                 if (l.kind in right && s.kind in right || l.kind in left && s.kind in left) { val a = turn(track.at(maxOf(0f, l.at - 12)).heading, track.at(minOf(long, s.at + 12)).heading); if (abs(a) > 145) { out[out.size - 1] = l.copy(kind = Sign.Kind.U_TURN, name = s.name); continue } }
+                if ((l.kind in right || l.kind in left) && s.kind == Sign.Kind.U_TURN) { out[out.size - 1] = s.copy(at = l.at); continue }
                 // What follows on the other half of the road belongs to the U-turn.
-                if (l.kind == Sign.Kind.U_TURN && (s.kind in right || s.kind in left)) continue
+                if (l.kind == Sign.Kind.U_TURN && (s.kind == Sign.Kind.U_TURN || s.kind in right || s.kind in left)) continue
+                // One corner that the map draws with two bends.
+                if (s.at - l.at < 15 && (l.kind in right && s.kind in right || l.kind in left && s.kind in left)) { val a = turn(track.at(maxOf(0f, l.at - 12)).heading, track.at(minOf(long, s.at + 12)).heading); out[out.size - 1] = l.copy(kind = when { a > 125 -> Sign.Kind.SHARP_RIGHT; a > 0 -> Sign.Kind.RIGHT; a < -125 -> Sign.Kind.SHARP_LEFT; else -> Sign.Kind.LEFT }, name = s.name); continue }
                 // A small "keep left" right after a turn only confuses.
                 if (s.kind == Sign.Kind.KEEP_LEFT || s.kind == Sign.Kind.KEEP_RIGHT) continue
             }

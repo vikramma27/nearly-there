@@ -98,6 +98,7 @@ class Wake : WearableListenerService() {
             when (path) {
                 Air2Wrist.BEGIN -> show(app)
                 Air2Wrist.END -> NotificationManagerCompat.from(app).cancel(ID)
+                Air2Wrist.OPEN -> if (BuildConfig.TRIAL) app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Air2Wrist.LINK)).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 Air2Wrist.BUZZ -> Buzz.entries.getOrNull(data.firstOrNull()?.toInt() ?: -1)?.let { feel(app, it) }
             }
         }

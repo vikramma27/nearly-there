@@ -10,10 +10,13 @@ import app.nearlythere.look.R
 
 object Ink {
     val night = Color(0xFF17153B); val dusk = Color(0xFF26235A); val yellow = Color(0xFFFFC93C); val red = Color(0xFFE8452C); val green = Color(0xFF1F9D6B)
-    val paper = Color(0xFFFFFBF0); val sand = Color(0xFFF3EBD6)
+    /** The ground of the sheets by day: a haze of the night's own violet, so that white cards and the yellow stand out from it. */
+    val mist = Color(0xFFF2F1FB); val well = Color(0xFFE6E4F6); val stop = Color(0xFFB92F1A)
 }
 
 @OptIn(ExperimentalTextApi::class)
-private fun anek(w: Int) = Font(R.font.anek_tamil, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w), FontVariation.width(100f)))
+private fun anek(w: Int, wide: Float = 100f) = Font(R.font.anek_tamil, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w), FontVariation.width(wide)))
 /** One family drawn for Tamil and Latin together, so mixed lines sit well. */
 val Anek = FontFamily(anek(400), anek(600), anek(750))
+/** The same letters, broad and heavy like those on a road sign: for places, minutes and the few big words. */
+val AnekWide = FontFamily(anek(800, 116f))

@@ -19,6 +19,8 @@ w = Phone("emulator-5556", OUT)
 print("    watch:", w.size, "Android", w.sdk, flush=True)
 w.adb("install", "-r", APK.replace("app-", "watch-"))
 w.sh(f"pm grant {APP} android.permission.POST_NOTIFICATIONS")
+# Over the cable the app has to open itself, which Android allows only with this. A real watch opens it for the phone.
+w.sh(f"appops set {APP} SYSTEM_ALERT_WINDOW allow")
 # On a wrist, not on the charger: a watch that charges goes to its charging screen after a few seconds.
 w.sh("dumpsys battery unplug; dumpsys battery set level 80; settings put system screen_off_timeout 1800000")
 bad = []
@@ -85,7 +87,7 @@ class Route:
             m = re.match(r"route (\d+) (\d+)/(\d+) (.*)", l)
             if m:
                 newest = m[1]
-                parts.setdefault(m[1], {})[int(m[2])] = [tuple(map(float, x.split(","))) for x in m[4].split()]
+                parts.setdefault(m[1], {})[int(m[2])] = [tuple(map(float, x.split(","))) for x in m[4].split()]  # north, east, metres above the street
         assert newest, f"no way in the log: {p.logs()[-8:]}"
         self.name = newest
         self.at = [x for i in sorted(parts[newest]) for x in parts[newest][i]]
@@ -100,7 +102,12 @@ class Route:
     def spot(self, m):
         i = next((i for i in range(1, len(self.d)) if self.d[i] >= m), len(self.d) - 1)
         k = min(1, max(0, (m - self.d[i - 1]) / max(.01, self.d[i] - self.d[i - 1])))
-        return tuple(a + (b - a) * k for a, b in zip(self.at[i - 1], self.at[i]))
+        return tuple(a + (b - a) * k for a, b in zip(self.at[i - 1], self.at[i]))[:2]
+
+    def height(self, m):
+        i = next((i for i in range(1, len(self.d)) if self.d[i] >= m), len(self.d) - 1)
+        k = min(1, max(0, (m - self.d[i - 1]) / max(.01, self.d[i] - self.d[i - 1])))
+        return self.at[i - 1][2] + (self.at[i][2] - self.at[i - 1][2]) * k
 
 
 # A test watch is slow in its first seconds. Wait until its screen can be read at all.
@@ -115,13 +122,14 @@ time.sleep(3)
 w.picture("w0-first")
 check("the watch says when it cannot reach the phone", lambda: watch_sees("Your phone is out of reach", 45))
 w.picture("w1-no-phone")
-p.adb("forward", "tcp:5601", "tcp:5601")
-w.adb("reverse", "tcp:5601", "tcp:5601")
 
 f = friend("Kavin")
 p.at = START
+p.height = lambda: 0
 p.start_as("Meena", link=f"nearlythere://join/m/{f.host(meet.T_NAGAR, 'MALL')}")
 p.see("How are you travelling?", 40)
+p.adb("forward", "tcp:5601", "tcp:5601")
+w.adb("reverse", "tcp:5601", "tcp:5601")
 me = f.other()
 p.tap("Car")
 p.tap("Use my location")
@@ -175,12 +183,24 @@ def noticed():
 
 check("the trip stands on the watch face", noticed)
 
+# As with Google Maps: directions start on the phone, and the watch opens them by itself.
+w.sh("input keyevent KEYCODE_WAKEUP; input keyevent KEYCODE_HOME")
+time.sleep(2)
+before = w.sh("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'")
 p.tap("Directions")
 with Take(p, "p1-begin", 14):
     p.tap("Got it", scroll=False)
     must("the phone finds a way", lambda: wait("a way", lambda: any(l.startswith("route ") for l in p.logs()), 60))
     time.sleep(2)
 route = Route()
+
+
+def by_itself():
+    assert APP not in before, "the watch still showed the app: " + before
+    wait("the app on the watch", lambda: APP in w.sh("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'"), 20)
+
+
+check("the watch opens the directions by itself", by_itself)
 print("    ", [l for l in p.logs() if l.startswith(("directions:", "picture:"))][-4:], f"{route.d[-1]:.0f} m,", route.signs, flush=True)
 fork = next((s for s in route.signs if s[1] in ("UP", "BELOW")), None)
 if not fork:
@@ -198,6 +218,7 @@ w.picture("w5-way")
 began = time.time() + 1
 p.speed = SPEED
 p.at = lambda: route.spot((time.time() - began) * SPEED)
+p.height = lambda: route.height(max(0, time.time() - began) * SPEED)
 place = lambda: (time.time() - began) * SPEED
 said = "Take the flyover" if fork[1] == "UP" else "Stay below the flyover"
 friendly = 420
@@ -242,8 +263,7 @@ def whole():
     p.tap("See the whole way", scroll=False)
     time.sleep(3)
     p.picture("p3-whole")
-    if p.has("Back behind me"):
-        p.tap("Back behind me", scroll=False)
+    p.tap("Back behind me", scroll=False)
     p.sh("input keyevent 4")
     p.see("Back to the directions")
     p.picture("p3-meetup")
@@ -280,7 +300,7 @@ until(route.d[-1] - 260)
 with Take(p, "p5-arrive", 24, tiles="8x6"):
     until(route.d[-1] - 4)
     p.speed = 0.1
-    p.at = route.at[-1]
+    p.at = route.at[-1][:2]
 
 
 def arrived():
@@ -294,6 +314,28 @@ print("    the watch app was opened", len(opened), "times", flush=True)
 f.close("cancelled")
 check("the watch knows that the meetup is over", lambda: watch_sees("No meetup right now", 30))
 w.picture("w8-over")
+
+
+def switches():
+    p.tap("Done", 40)
+    p.tap("Settings")
+    p.see("Open there when directions start")
+    p.see("Buzz before each turn")
+    p.picture("p6-settings")
+
+
+check("the settings offer the switches for the watch", switches)
+
+
+def no_watch():
+    w.adb("reverse", "--remove-all")
+    w.sh("am force-stop " + APP)
+    p.gone("Open there when directions start", 40)
+    assert not any("watch" in t.lower() for t in p.texts()), p.texts()
+    p.picture("p7-no-watch")
+
+
+check("without a watch the app does not speak of one", no_watch)
 
 
 def whole_and_well():

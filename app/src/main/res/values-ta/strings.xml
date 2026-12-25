@@ -266,6 +266,10 @@
     <string name="s_below">மேம்பாலத்துக்குக் கீழே செல்லுங்கள்</string>
     <string name="s_down">சுரங்கப்பாதையில் இறங்குங்கள்</string>
     <string name="s_over">சுரங்கப்பாதைக்கு மேலே செல்லுங்கள்</string>
+    <string name="s_on_up">மேம்பாலத்திலேயே தொடருங்கள்</string>
+    <string name="s_on_leave">மேம்பாலத்திலிருந்து இறங்குங்கள்</string>
+    <string name="s_on_down">சுரங்கப்பாதையிலேயே தொடருங்கள்</string>
+    <string name="s_on_out">சுரங்கப்பாதையிலிருந்து வெளியேறுங்கள்</string>
     <string name="s_keep_left">இடப்பக்கமாகச் செல்லுங்கள்</string>
     <string name="s_keep_right">வலப்பக்கமாகச் செல்லுங்கள்</string>
     <string name="s_arrive">உங்கள் இடம்</string>
@@ -290,4 +294,14 @@
     <string name="v_new_way">இதோ புதிய வழி.</string>
     <string name="v_are_up">நீங்கள் மேம்பாலத்தின் மேல் இருக்கிறீர்கள்.</string>
     <string name="v_are_below">நீங்கள் மேம்பாலத்துக்குக் கீழே இருக்கிறீர்கள்.</string>
+    <!-- The watch. Shown only when one is connected. -->
+    <string name="w_title">உங்கள் கடிகாரம்</string>
+    <string name="w_opens">வழிகாட்டல் தொடங்கியதும் அங்கே திறக்கட்டும்</string>
+    <string name="w_opens_why">அடுத்த திருப்பத்தைக் கடிகாரம் காட்டும்; அதற்கு முன் அதிரும்.</string>
+    <string name="w_buzz">ஒவ்வொரு திருப்பத்துக்கும் முன் அதிரட்டும்</string>
+    <string name="w_show">கடிகாரத்தில் காட்டு</string>
+    <string name="w_shown">மணிக்கட்டைப் பாருங்கள்</string>
+    <string name="w_failed">கடிகாரம் பதில் தரவில்லை. அதில் Nearly There செயலியை நீங்களே திறங்கள்.</string>
+    <string name="w_without">அடுத்த திருப்பத்தை உங்கள் கடிகாரமும் காட்டலாம். Nearly There இன்னும் அதில் இல்லை.</string>
+    <string name="w_how">அதில் நிறுவுவது எப்படி</string>
 </resources>

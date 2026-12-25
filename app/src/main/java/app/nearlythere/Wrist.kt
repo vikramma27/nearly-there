@@ -1,18 +1,24 @@
 package app.nearlythere
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
+import androidx.wear.remote.interactions.RemoteActivityHelper
 import app.nearlythere.engine.*
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.tasks.await
+import java.util.concurrent.TimeUnit
 
 /**
  * The person's own watch. It gets what it shows from this phone, about once a second and only while someone looks at it. No position goes there, and the
@@ -21,15 +27,49 @@ import kotlinx.coroutines.tasks.await
 class Wrist(private val app: NearlyThere) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var until = 0L; private var fast = true; private var feed: Job? = null; private var sent: ByteArray? = null
-    private var nodes = emptyList<String>(); private var asked = 0L
+    @Volatile private var nodes = emptyList<String>(); private var asked = 0L
     private val cable = if (BuildConfig.TRIAL) Cable(Air2Wrist.PORT, true) { p, b -> heard(p, b) } else null
+
+    /** What is on the other end: most people have no watch, and then the app never speaks of one. */
+    enum class Watch { NONE, WITHOUT_APP, READY }
+    private val _watch = MutableStateFlow(Watch.NONE); val watch: StateFlow<Watch> = _watch
+    private val prefs = app.getSharedPreferences("wrist", Context.MODE_PRIVATE)
+    /** The watch opens the directions by itself when they start on the phone. */
+    val opens = MutableStateFlow(prefs.getBoolean("opens", true)); val buzzes = MutableStateFlow(prefs.getBoolean("buzzes", true))
+    fun opens(on: Boolean) { opens.value = on; prefs.edit().putBoolean("opens", on).apply() }
+    fun buzzes(on: Boolean) { buzzes.value = on; prefs.edit().putBoolean("buzzes", on).apply() }
+
+    /** Asks whether a watch is there now, and whether it has this app. */
+    suspend fun look(): Watch {
+        val w = withContext(Dispatchers.IO) {
+            if (cable != null) return@withContext if (cable.on) Watch.READY else Watch.NONE
+            try {
+                val there = Wearable.getCapabilityClient(app).getCapability(Air2Wrist.WATCH, CapabilityClient.FILTER_REACHABLE).await().nodes.map { it.id }
+                nodes = there; asked = SystemClock.elapsedRealtime()
+                if (there.isNotEmpty()) Watch.READY else if (Wearable.getNodeClient(app).connectedNodes.await().isNotEmpty()) Watch.WITHOUT_APP else Watch.NONE
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { Watch.NONE }
+        }
+        _watch.value = w; return w
+    }
+
+    /** Opens the app on the watch. False when there is none, or when it did not work. */
+    suspend fun show(): Boolean {
+        if (look() != Watch.READY) return false
+        return withContext(Dispatchers.IO) {
+            if (cable != null) return@withContext cable.send(Air2Wrist.OPEN, ByteArray(0))
+            val i = Intent(Intent.ACTION_VIEW, Uri.parse(Air2Wrist.LINK)).addCategory(Intent.CATEGORY_BROWSABLE)
+            nodes.count { n -> try { RemoteActivityHelper(app, Dispatchers.IO.asExecutor()).startRemoteActivity(i, n).get(10, TimeUnit.SECONDS); true } catch (e: Exception) { Log.i("NearlyThere", "watch did not open: ${e.message}"); false } } > 0
+        }
+    }
+    /** Directions have just started on the phone. */
+    fun begin() { if (opens.value) scope.launch { show() } }
 
     /** The watch learns when a trip begins and ends, so that it can offer itself on the watch face. */
     fun follow(session: Session) {
         scope.launch { combine(session.sharing, app.guide.state) { s, g -> s || g is Guide.State.On }.distinctUntilChanged().drop(1).collect { send(if (it) Air2Wrist.BEGIN else Air2Wrist.END, ByteArray(0)) } }
     }
 
-    fun buzz(b: Buzz?) { if (b != null) scope.launch { send(Air2Wrist.BUZZ, byteArrayOf(b.ordinal.toByte())) } }
+    fun buzz(b: Buzz?) { if (b != null && buzzes.value) scope.launch { send(Air2Wrist.BUZZ, byteArrayOf(b.ordinal.toByte())) } }
 
     fun heard(path: String, data: ByteArray) {
         scope.launch {
@@ -63,7 +103,7 @@ class Wrist(private val app: NearlyThere) {
         val c = Me.words(app); val tag = c.resources.configuration.locales[0].language; val s = app.session; val g = app.guide.state.value as? Guide.State.On; val voice = app.guide.spoken.value
         val o = s.state.value as? Session.State.Open ?: return Glance(Glance.Phase.NONE, tag, voice = voice)
         val f = o.friend; val live = s.friend.value; val now = s.now.value; val sharing = s.sharing.value; val there = f?.trip == Trip.ARRIVED; val here = o.mine?.trip == Trip.ARRIVED; val presence = s.presence(o, now)
-        val phase = when { here && there -> Glance.Phase.BOTH; here -> Glance.Phase.HERE; sharing || g != null -> Glance.Phase.TRIP; o.m.venue != null -> Glance.Phase.SETTLED; f != null -> Glance.Phase.PLACES; else -> Glance.Phase.WAITING }
+        val phase = when { here && there -> Glance.Phase.BOTH; here -> Glance.Phase.HERE; sharing || app.guide.state.value.let { it is Guide.State.On || it is Guide.State.Preparing } -> Glance.Phase.TRIP; o.m.venue != null -> Glance.Phase.SETTLED; f != null -> Glance.Phase.PLACES; else -> Glance.Phase.WAITING }
         val how = when (f?.trip) {
             null -> Glance.How.NOT_YET; Trip.ARRIVED -> Glance.How.ARRIVED; Trip.STOPPED, Trip.NO_PERMISSION -> Glance.How.STOPPED
             Trip.SHARING -> when (presence) { Presence.LIVE -> Glance.How.MOVING; Presence.STALE -> Glance.How.OLD; Presence.OFFLINE -> Glance.How.OFFLINE }

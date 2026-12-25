@@ -18,6 +18,7 @@ class Phone:
         self.size = tuple(map(int, re.findall(r"(\d+)x(\d+)", self.sh("wm size"))[-1]))
         self.at = None  # a place, or a function that says where the phone is by now
         self.speed = None  # metres a second
+        self.height = None  # a function that says how many metres above the street the phone is; a test phone's air never changes by itself
         self.alive = True
         threading.Thread(target=self._gps, daemon=True).start()
 
@@ -33,6 +34,8 @@ class Phone:
             if self.at:
                 lat, lon = self.at() if callable(self.at) else self.at
                 self.adb("emu", "geo", "fix", "%.6f" % lon, "%.6f" % lat, *(["10", "9", "%.1f" % (self.speed * 1.944)] if self.speed else []))
+            if self.height:
+                self.adb("emu", "sensor", "set", "pressure", "%.3f" % (1008 - .12 * self.height()))
             time.sleep(1)
 
     def nodes(self):
@@ -99,6 +102,22 @@ class Phone:
 
     def has(self, want):
         return self._match(self.nodes(), want) is not None
+
+    def aside(self, want, beside):
+        """A row that can be pushed sideways: finds a word in it, beginning at one that can be seen."""
+        self.see(beside)
+        for left in (True, False):
+            for _ in range(6):
+                ns = self.nodes()
+                n = self._match(ns, want)
+                if n is not None:
+                    return n
+                row = self._match(ns, beside) or row
+                y, w = (self.box(row)[1] + self.box(row)[3]) // 2, self.size[0]
+                a, b = (.85, .35) if left else (.35, .85)
+                self.sh(f"input swipe {int(w * a)} {y} {int(w * b)} {y} 300")
+                time.sleep(.5)
+        raise SystemExit(f"Not in the row of {beside!r}: {want!r}")
 
     def gone(self, want, seconds=20):
         end = time.time() + seconds

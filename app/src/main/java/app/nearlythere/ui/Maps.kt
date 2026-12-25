@@ -7,7 +7,6 @@ import android.graphics.Paint
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
@@ -85,21 +84,24 @@ private fun between(a: Spot, b: Spot, t: Float) = Spot(a.lat + (b.lat - a.lat) *
  * With [onMove] it is a picker: the middle of the map is the chosen spot.
  */
 @Composable
-fun MapBox(modifier: Modifier, description: String, pins: List<Pin>, centre: Spot, zoom: Double = 12.0, jump: Int = 0, mine: List<Spot> = emptyList(), theirs: List<Spot> = emptyList(), foot: Dp = 0.dp, onMove: ((Spot) -> Unit)? = null) {
-    val c = LocalContext.current; val dark = isSystemInDarkTheme() || onMove != null; val moving = rememberMoving()
-    var broken by remember { mutableStateOf(false) }
+fun MapBox(modifier: Modifier, description: String, pins: List<Pin>, centre: Spot, zoom: Double = 12.0, jump: Int = 0, mine: List<Spot> = emptyList(), theirs: List<Spot> = emptyList(), foot: Dp = 0.dp, brow: Dp = 0.dp, onMove: ((Spot) -> Unit)? = null) {
+    val c = LocalContext.current; val moving = rememberMoving()
+    var broken by remember { mutableStateOf(false) }; var full by remember { mutableStateOf(false) }
+    // The style comes with the app, so without a network nothing fails; the streets just never come.
+    LaunchedEffect(full) { if (!full) { delay(20_000); broken = true } }
     val held = remember { Held() }
     var ready by remember { mutableStateOf(false) }
     var free by remember { mutableStateOf(false) }
     val moved by rememberUpdatedState(onMove)
     val view = remember {
         MapLibre.getInstance(c)
-        MapView(c, MapLibreMapOptions.createFromAttributes(c).textureMode(true).compassEnabled(false).rotateGesturesEnabled(false).tiltGesturesEnabled(false)).apply {
+        MapView(c, MapLibreMapOptions.createFromAttributes(c).textureMode(true).foregroundLoadColor(0xFF17153B.toInt()).compassEnabled(false).rotateGesturesEnabled(false).tiltGesturesEnabled(false)).apply {
             onCreate(null)
             // Else the page would scroll away under a finger that wants to move the map.
             @android.annotation.SuppressLint("ClickableViewAccessibility")
             setOnTouchListener { v, _ -> v.parent.requestDisallowInterceptTouchEvent(true); false }
             addOnDidFailLoadingMapListener { broken = true; held.map?.let { m -> if (m.style == null) m.setStyle(Style.Builder().fromJson(EMPTY)) { ready = true } } }
+            addOnDidFinishLoadingMapListener { full = true; broken = false }
             getMapAsync { m ->
                 held.map = m
                 m.moveCamera(CameraUpdateFactory.newLatLngZoom(centre.latLng(), zoom))
@@ -107,7 +109,7 @@ fun MapBox(modifier: Modifier, description: String, pins: List<Pin>, centre: Spo
                 // The map's makers must stay readable above the sheet.
                 val f = (foot.value * c.resources.displayMetrics.density).toInt(); val e = (8 * c.resources.displayMetrics.density).toInt()
                 m.uiSettings.setLogoMargins(e, 0, 0, f + e); m.uiSettings.setAttributionMargins(e + (92 * c.resources.displayMetrics.density).toInt(), 0, 0, f + e)
-                m.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/" + if (dark) "dark" else "positron")) { ready = true; broken = false }
+                m.setStyle(Style.Builder().fromJson(c.assets.open("map.json").use { it.readBytes() }.decodeToString())) { ready = true }
                 m.addOnCameraMoveStartedListener { why -> if (why == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) free = true }
                 m.addOnCameraIdleListener { m.cameraPosition.target?.let { moved?.invoke(it.spot()) } }
             }
@@ -133,7 +135,7 @@ fun MapBox(modifier: Modifier, description: String, pins: List<Pin>, centre: Spo
             if (old != null) { old.setGeoJson(line); continue }
             st.addSource(GeoJsonSource(id, line))
             fun layer(name: String, width: Float, ink: String, strength: Float, blur: Float) = LineLayer(name, id).withProperties(PropertyFactory.lineColor(ink), PropertyFactory.lineWidth(width), PropertyFactory.lineOpacity(strength), PropertyFactory.lineBlur(blur), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND))
-            for (l in listOf(if (dark) layer("$id-glow", 16f, colour, .3f, 8f) else layer("$id-edge", 9f, "#17153B", .9f, 0f), layer("$id-line", 5f, colour, 1f, 0f))) if (st.getLayer("pins") != null) st.addLayerBelow(l, if (st.getLayer("ping") != null) "ping" else "pins") else st.addLayer(l)
+            for (l in listOf(layer("$id-glow", 20f, colour, .34f, 10f), layer("$id-edge", 9f, "#17153B", .85f, 0f), layer("$id-line", 5.5f, colour, 1f, 0f))) if (st.getLayer("pins") != null) st.addLayerBelow(l, if (st.getLayer("ping") != null) "ping" else "pins") else st.addLayer(l)
         }
     }
     LaunchedEffect(pins, ready) {
@@ -165,16 +167,16 @@ fun MapBox(modifier: Modifier, description: String, pins: List<Pin>, centre: Spo
         while (view.width == 0) delay(50)
         val all = pins.map { it.spot } + mine + theirs
         if (all.none { app.nearlythere.engine.metres(it, all[0]) > 100 }) return@LaunchedEffect
-        val d = c.resources.displayMetrics.density; val e = 52 * d; val f = foot.value * d
+        val d = c.resources.displayMetrics.density; val e = 46 * d; val f = foot.value * d; val b0 = brow.value * d
         fun at(s: Spot) = m.projection.toScreenLocation(s.latLng())
-        val outside = pins.any { p -> at(p.spot).let { it.x < e / 2 || it.y < e / 2 || it.x > view.width - e / 2 || it.y > view.height - f - e / 2 } }
+        val outside = pins.any { p -> at(p.spot).let { it.x < e / 2 || it.y < b0 + e / 2 || it.x > view.width - e / 2 || it.y > view.height - f - e / 2 } }
         val a = at(Spot(all.maxOf { it.lat }, all.minOf { it.lon })); val b = at(Spot(all.minOf { it.lat }, all.maxOf { it.lon }))
-        val small = maxOf((b.x - a.x) / (view.width - 2 * e), (b.y - a.y) / (view.height - f - 2 * e)) < .5f && m.cameraPosition.zoom < 16.5
+        val small = maxOf((b.x - a.x) / (view.width - 2 * e), (b.y - a.y) / (view.height - f - b0 - 2 * e)) < .5f && m.cameraPosition.zoom < 16.5
         val kinds = pins.map { it.kind }.toSet()
         if (kinds == held.framed && !outside && !small) return@LaunchedEffect
         held.framed = kinds
         runCatching {
-            val u = CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(all.map { it.latLng() }).build(), e.toInt(), e.toInt(), e.toInt(), (e + f).toInt())
+            val u = CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(all.map { it.latLng() }).build(), e.toInt(), (e + b0).toInt(), e.toInt(), (e + f).toInt())
             if (moving) m.animateCamera(u, 1_600) else m.moveCamera(u)
         }
     }
@@ -184,9 +186,9 @@ fun MapBox(modifier: Modifier, description: String, pins: List<Pin>, centre: Spo
             Box(contentAlignment = Alignment.Center) { Pic(R.drawable.i_here, stringResource(R.string.show_all)) }
         }
         if (onMove != null) Pic(R.drawable.i_pin, null, Modifier.align(Alignment.Center).size(48.dp).offset(y = (-20).dp), Ink.red)
-        if (broken) Text(stringResource(R.string.map_down), Modifier.align(Alignment.TopCenter).padding(12.dp).background(Ink.yellow, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(12.dp, 8.dp), color = Ink.night, style = type.bodyMedium)
+        if (broken) Text(stringResource(R.string.map_down), Modifier.align(Alignment.TopCenter).padding(12.dp).padding(top = brow).background(Ink.yellow, Bubble).padding(16.dp, 10.dp), color = Ink.night, style = type.bodyMedium)
     }
 }
 
 private fun key(p: Pin) = p.kind.name + p.letter
-private const val EMPTY = """{"version":8,"sources":{},"layers":[{"id":"ground","type":"background","paint":{"background-color":"#D9D2BE"}}]}"""
+private const val EMPTY = """{"version":8,"sources":{},"layers":[{"id":"ground","type":"background","paint":{"background-color":"#17153B"}}]}"""
