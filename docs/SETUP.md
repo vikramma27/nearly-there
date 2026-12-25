@@ -7,6 +7,7 @@ How everything is put together, for whoever has to do it again. Nothing here cos
 | Thing | Where | Who can get in |
 |---|---|---|
 | Code, tests, builds | GitHub `vikramma27/nearly-there` | the GitHub account |
+| Watch app | folder `watch/` of the same repository, same signing key as the phone's app, or the two do not hear each other | the GitHub account |
 | Landing page and APK | GitHub `vikramma27/nearly-there-app` (always public) | the GitHub account |
 | Sign-in, database, invite page | Firebase project `nearly-there-app`, Spark plan | the Google account that made it |
 | Signing key | folder `private/` on the owner's PC, and GitHub secrets | the owner |
@@ -40,4 +41,4 @@ The folder `private/` holds `nearly-there.jks` and its password. **Without them 
 
 ## Building
 
-Every push builds the signed app and tries it on GitHub's Android phones (workflow **App**). Nothing is built on the owner's PC. The finished app is the artifact `apk` of that run. How to publish it is in `MAINTENANCE.md`.
+Every push builds the signed app and tries it on GitHub's Android phones (workflow **App**). Nothing is built on the owner's PC. The finished apps for phone and watch are the artifact `apk` of that run. How to publish it is in `MAINTENANCE.md`.

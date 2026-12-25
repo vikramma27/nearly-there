@@ -4,12 +4,13 @@ An Android app that helps two people in Tamil Nadu agree on a fair place to meet
 
 "Nearly there" is what everyone texts before they have left home. This app shows the truth, kindly.
 
-**Status:** being built. Progress is in [docs/TRACKER.md](docs/TRACKER.md).
+**Status:** version 1.0 is out: [vikramma27.github.io/nearly-there-app](https://vikramma27.github.io/nearly-there-app/). Progress is in [docs/TRACKER.md](docs/TRACKER.md).
 
 - What it must do: [docs/PRD.md](docs/PRD.md)
 - How it is designed: [docs/PROPOSAL.md](docs/PROPOSAL.md)
 - What was decided and why: [docs/DECISIONS.md](docs/DECISIONS.md)
-- Guidance at flyovers, planned for the next version: [docs/GUIDANCE.md](docs/GUIDANCE.md)
+- How it guides people at flyovers: [docs/GUIDANCE.md](docs/GUIDANCE.md)
+- The app for Galaxy Watch: [docs/WATCH.md](docs/WATCH.md)
 
 Everything is built and tested on GitHub Actions.
 

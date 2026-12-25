@@ -49,7 +49,7 @@ These are weighed together. While they do not agree, the app does not pretend: i
 
 | Step | Work | Done when |
 |---|---|---|
-| 1 | Road file with bends, names, above/below and one-way slip roads | Measured on 25 December 2026: about 3 MB more for the bends and names of all roads down to tertiary (82,219 roads, 6,051 names). Streets come on top. Limit: 10 MB more in the app |
+| 1 | Road file with bends, names, above/below and one-way slip roads | `guide.ntr`, 15.9 MB: every street of Tamil Nadu with bends, names, heights, one-way rules and forbidden turns, and the service roads beside big roads. It is above the limit of 10 MB set at first; see `DECISIONS.md` |
 | 2 | Way as a list of steps, with forks found as in `forks.py` | The 266 flyover forks of Chennai give the right sentence, both ways |
 | 3 | Following the way, noticing a wrong road, new way in under 2 s | Recorded drives played back on GitHub's phones, also with 15 m of GPS error |
 | 4 | Above or below from air pressure and way | Played-back drives; never says a level it does not know |

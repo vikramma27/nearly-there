@@ -12,7 +12,7 @@ People get no automatic update. They download the app again from the landing pag
 
 ## Venues
 
-- **New map data:** run the workflow **Map data**, download its artifacts, and put them into `app/src/main/assets/`. The online checks in `tools/data/checked/` are put on top by themselves. Do this about twice a year.
+- **New map data:** run the workflow **Map data**, download its artifacts, and put them into `app/src/main/assets/`: `roads-all.ntr`, `roads-main.ntr`, `guide.ntr` and `venues.json` always together, because they come from the same day. `forks.tsv` goes into `engine/src/test/resources/`. Then the engine tests drive over every flyover fork of the five cities again. The online checks in `tools/data/checked/` are put on top by themselves. Do this about twice a year.
 - **Check more places:** add an entry to the city's file in `tools/data/checked/` with the official page as `source`. Only places that exist in OpenStreetMap can be added. A missing place is first added at openstreetmap.org, with the pin at its entrance. `salem-missing.json` lists good ones.
 - **Verified in person:** someone stands at the entrance and compares the pin. Then set `"visited": "2027-01-31"` in the entry.
 - Never invent a place, time, price or coordinate. Unknown stays empty.
@@ -42,4 +42,4 @@ One look a month at the Firebase console (Usage) is enough. Never add a payment 
 
 - **2027:** Google wants every app outside the Play Store to be registered by a verified developer, also in India at some point. The free way is "limited distribution" for up to 50 phones. Only the owner can do this, with their own Google account.
 - **Every August:** Android gets a new version. Raise `targetSdk`, run all tests on the new phone image, and read what changed for location and foreground services.
-- When the code repository goes private, GitHub gives a limited number of free minutes a month. One full test run uses about 60. Run only what is needed then.
+- When the code repository goes private, GitHub gives a limited number of free minutes a month. One full test run uses about 75, with the drive of phone and watch. Run only what is needed then.
