@@ -64,15 +64,15 @@ class WatchActivity : ComponentActivity() {
     private val asleep = MutableStateFlow(false)
     private val line get() = (application as Watch).line
 
-    override fun onCreate(b: Bundle?) {
-        super.onCreate(b)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
         lifecycle.addObserver(AmbientLifecycleObserver(this, object : AmbientLifecycleObserver.AmbientLifecycleCallback {
             override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) { asleep.value = true }
             override fun onExitAmbient() { asleep.value = false }
         }))
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { line.look { asleep.value } } }
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { line.seen.collect { s -> before(s?.glance?.turn) } } }
-        if (Build.VERSION.SDK_INT >= 33) registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.let { r -> if (b == null) r.launch(Manifest.permission.POST_NOTIFICATIONS) }
+        if (Build.VERSION.SDK_INT >= 33) registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.let { r -> if (savedInstanceState == null) r.launch(Manifest.permission.POST_NOTIFICATIONS) }
         setContent { val dark by asleep.collectAsState(); Face(line, dark) }
     }
 

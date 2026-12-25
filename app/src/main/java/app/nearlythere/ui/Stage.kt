@@ -246,7 +246,7 @@ private class Film(private val dp: Float, private val sized: () -> Unit) {
             fun line(w: List<Spot>) = if (w.size < 2) null else Line(FloatArray(w.size * 2) { val q = w[it / 2]; if (it % 2 == 0) c.x(q) else c.y(q) })
             wayA = if (real) line(o.wayA) else Line(d.a); wayB = if (real) line(o.wayB) else Line(d.b)
         }
-        val ax = if (real) c.x(o.a!!) else d.a[0]; val ay = if (real) c.y(o.a!!) else d.a[1]
+        val ax = if (real) c.x(o.a) else d.a[0]; val ay = if (real) c.y(o.a) else d.a[1]
         val bx = if (real) o.b?.let { c.x(it) } ?: ax else d.b[0]; val by = if (real) o.b?.let { c.y(it) } ?: ay else d.b[1]
         px = o.place?.takeIf { real }?.let { c.x(it) } ?: d.x; py = o.place?.takeIf { real }?.let { c.y(it) } ?: d.y
         val apart = hypot(bx - ax, by - ay)
