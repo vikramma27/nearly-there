@@ -3,6 +3,7 @@ package app.nearlythere.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -12,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import app.nearlythere.*
 import app.nearlythere.R
 import kotlinx.coroutines.delay
@@ -31,7 +33,8 @@ fun App(nt: NearlyThere) {
         Box(Modifier.fillMaxSize()) {
             StageBox(stage, Modifier.fillMaxSize())
             AnimatedContent(name, Modifier.fillMaxSize(), { turn() }, contentKey = { it == null }, label = "start") { n -> if (n == null) Welcome(nt, invited != null) else Rooms(nt, n) }
-            SnackbarHost(bar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
+            // On the picture under the title. At the bottom it lay on the buttons, even on "Stop sharing".
+            SnackbarHost(bar, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = 60.dp)) { Snackbar(it, shape = Bubble, containerColor = Ink.yellow, contentColor = Ink.night) }
         }
     }
 }

@@ -57,6 +57,7 @@
     <string name="search_near">Search a known place nearby</string>
     <string name="use_this_spot">Use this spot</string>
     <string name="map_pick">Map. The spot in the middle is chosen. You can also search for a place above.</string>
+    <string name="show_all">Show both of you and the place</string>
     <string name="map_place">Map with %1$s</string>
     <string name="map_trip">Live map with both of you and %1$s. The same is written below.</string>
     <string name="map_down">The map cannot load. Everything else works.</string>

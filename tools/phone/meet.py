@@ -83,6 +83,9 @@ def host():
     p.tap("Café")
     time.sleep(max(0, began + 75 - time.time()))  # Firebase hangs up after a minute without work
     p.tap("Make the invite")
+    for turned in (1, 0):  # the phone is turned while the invite is made, so the form is built anew twice
+        p.sh(f"settings put system accelerometer_rotation 0; settings put system user_rotation {turned}")
+        time.sleep(1.5)
     n = p.see(re.compile(r"^[2-9A-Z]{4} [2-9A-Z]{4}$"), 40)
     code = n.get("text").replace(" ", "")
     p.picture("3-invite")
@@ -322,6 +325,9 @@ def edges():
     p.picture("4-friend-offline")
     ok("friend's silence: old after 60 s, offline after 120 s")
     p.sh("settings put secure location_mode 0")
+    time.sleep(3)
+    if p.has("Turn on location"):  # Android 16 puts its own window on top
+        p.tap(re.compile("^Close$"), scroll=False)
     p.see("Location is switched off", 40)
     w, _ = wait("the weak sign", lambda: (f.live(me) or {}).get("weak"), 60)
     ok("GPS off: last good position stays, marked as not exact")

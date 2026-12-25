@@ -9,6 +9,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,6 +27,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.nearlythere.R
 import app.nearlythere.engine.Spot
+import kotlinx.coroutines.delay
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -73,7 +76,7 @@ fun firstLetter(name: String): String {
     return t.substring(0, i.next().coerceIn(1, t.length)).uppercase()
 }
 
-private class Held { var map: MapLibreMap? = null; var framed = false; val shown = HashMap<Pin.Kind, Spot>() }
+private class Held { var map: MapLibreMap? = null; var framed: Set<Pin.Kind>? = null; val shown = HashMap<Pin.Kind, Spot>() }
 
 private fun between(a: Spot, b: Spot, t: Float) = Spot(a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t)
 
@@ -87,6 +90,7 @@ fun MapBox(modifier: Modifier, description: String, pins: List<Pin>, centre: Spo
     var broken by remember { mutableStateOf(false) }
     val held = remember { Held() }
     var ready by remember { mutableStateOf(false) }
+    var free by remember { mutableStateOf(false) }
     val moved by rememberUpdatedState(onMove)
     val view = remember {
         MapLibre.getInstance(c)
@@ -104,6 +108,7 @@ fun MapBox(modifier: Modifier, description: String, pins: List<Pin>, centre: Spo
                 val f = (foot.value * c.resources.displayMetrics.density).toInt(); val e = (8 * c.resources.displayMetrics.density).toInt()
                 m.uiSettings.setLogoMargins(e, 0, 0, f + e); m.uiSettings.setAttributionMargins(e + (92 * c.resources.displayMetrics.density).toInt(), 0, 0, f + e)
                 m.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/" + if (dark) "dark" else "positron")) { ready = true; broken = false }
+                m.addOnCameraMoveStartedListener { why -> if (why == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) free = true }
                 m.addOnCameraIdleListener { m.cameraPosition.target?.let { moved?.invoke(it.spot()) } }
             }
         }
@@ -149,19 +154,35 @@ fun MapBox(modifier: Modifier, description: String, pins: List<Pin>, centre: Spo
         }
         val first = s.getSource("pins") == null
         show(if (first || !moving) 1f else 0f)
-        // Shows everyone once, then leaves the map to the person's fingers.
-        if (onMove == null && !held.framed && pins.size > 1) {
-            held.framed = true
-            val far = pins.any { app.nearlythere.engine.metres(it.spot, pins[0].spot) > 100 }
-            val e = (52 * c.resources.displayMetrics.density).toInt(); val f = (foot.value * c.resources.displayMetrics.density).toInt()
-            if (far) view.post { runCatching { val u = CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(pins.map { it.spot.latLng() }).build(), e, e, e, e + f); if (moving) m.animateCamera(u, 1_600) else m.moveCamera(u) } }
-        }
         if (moving) animate(0f, 1f, animationSpec = tween(1_300)) { t, _ ->
             if (m.style === s) { if (!first) show(t); s.getLayer("ping")?.setProperties(PropertyFactory.circleRadius(16f + 30f * t), PropertyFactory.circleOpacity(.4f * (1 - t))) }
         }
     }
+    // Keeps both people and the place in view and comes closer as they do, until the person takes the map into their own hands.
+    LaunchedEffect(pins, mine, theirs, ready, free) {
+        val m = held.map ?: return@LaunchedEffect
+        if (onMove != null || !ready || free || pins.size < 2) return@LaunchedEffect
+        while (view.width == 0) delay(50)
+        val all = pins.map { it.spot } + mine + theirs
+        if (all.none { app.nearlythere.engine.metres(it, all[0]) > 100 }) return@LaunchedEffect
+        val d = c.resources.displayMetrics.density; val e = 52 * d; val f = foot.value * d
+        fun at(s: Spot) = m.projection.toScreenLocation(s.latLng())
+        val outside = pins.any { p -> at(p.spot).let { it.x < e / 2 || it.y < e / 2 || it.x > view.width - e / 2 || it.y > view.height - f - e / 2 } }
+        val a = at(Spot(all.maxOf { it.lat }, all.minOf { it.lon })); val b = at(Spot(all.minOf { it.lat }, all.maxOf { it.lon }))
+        val small = maxOf((b.x - a.x) / (view.width - 2 * e), (b.y - a.y) / (view.height - f - 2 * e)) < .5f && m.cameraPosition.zoom < 16.5
+        val kinds = pins.map { it.kind }.toSet()
+        if (kinds == held.framed && !outside && !small) return@LaunchedEffect
+        held.framed = kinds
+        runCatching {
+            val u = CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(all.map { it.latLng() }).build(), e.toInt(), e.toInt(), e.toInt(), (e + f).toInt())
+            if (moving) m.animateCamera(u, 1_600) else m.moveCamera(u)
+        }
+    }
     Box(modifier.semantics { contentDescription = description }) {
         AndroidView({ view }, Modifier.fillMaxSize())
+        if (free && onMove == null && pins.size > 1) Surface({ held.framed = null; free = false }, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = foot + 12.dp).size(48.dp), shape = CircleShape, color = Ink.yellow, contentColor = Ink.night, shadowElevation = 4.dp) {
+            Box(contentAlignment = Alignment.Center) { Pic(R.drawable.i_here, stringResource(R.string.show_all)) }
+        }
         if (onMove != null) Pic(R.drawable.i_pin, null, Modifier.align(Alignment.Center).size(48.dp).offset(y = (-20).dp), Ink.red)
         if (broken) Text(stringResource(R.string.map_down), Modifier.align(Alignment.TopCenter).padding(12.dp).background(Ink.yellow, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(12.dp, 8.dp), color = Ink.night, style = type.bodyMedium)
     }

@@ -23,7 +23,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -54,7 +57,7 @@ import kotlinx.coroutines.launch
 
 val colours @Composable get() = MaterialTheme.colorScheme
 val type @Composable get() = MaterialTheme.typography
-/** Shows one short line at the bottom of the screen; TalkBack reads it out. */
+/** Shows one short line on the picture, away from all buttons; TalkBack reads it out. */
 val LocalSay = staticCompositionLocalOf<(String) -> Unit> { {} }
 
 @Composable
@@ -100,13 +103,23 @@ fun Page(title: String? = null, back: (() -> Unit)? = null, top: @Composable Row
                     Box(Modifier.fillMaxWidth().heightIn(min = window).onSizeChanged { stage.window = it.height.toFloat() }, contentAlignment = Alignment.BottomStart) {
                         if (over != null) CompositionLocalProvider(LocalContentColor provides Color.White) { Column(Modifier.fillMaxWidth().onSizeChanged { stage.words = it.height.toFloat() }.padding(24.dp, 8.dp, 24.dp, 18.dp), content = over) }
                     }
-                    Surface(Modifier.fillMaxWidth().heightIn(min = rest), shape = edge, color = colours.surface, contentColor = colours.onSurface) {
-                        Column(Modifier.fillMaxWidth().padding(24.dp, 24.dp, 24.dp, 28.dp).navigationBarsPadding(), content = content)
+                    CompositionLocalProvider(LocalContentColor provides colours.onSurface) {
+                        Column(Modifier.fillMaxWidth().heightIn(min = rest).sheet(colours.surface).padding(24.dp, 24.dp, 24.dp, 28.dp).navigationBarsPadding(), content = content)
                     }
                 }
             }
         }
     }
+}
+
+/**
+ * The ground of a long page, round at the top. It is drawn in two parts, because Android 8 and 9 paint nothing at all, without a word, when a
+ * round shape is taller than their picture memory. A list of places is.
+ */
+private fun Modifier.sheet(ink: Color) = drawBehind {
+    val r = 28.dp.toPx()
+    drawRoundRect(ink, size = Size(size.width, minOf(size.height, 2 * r)), cornerRadius = CornerRadius(r))
+    if (size.height > r) drawRect(ink, Offset(0f, r), Size(size.width, size.height - r))
 }
 
 /** Things come up one after the other, not all at once. */
