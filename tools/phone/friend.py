@@ -33,10 +33,10 @@ def call(url, method="GET", body=None, **more):
         raise RuntimeError(f"{e.code} {text[:200]}") from None
 
 
-def owner(path, value):
-    """Only in a trial: writes past the rules, to make a meetup older than it is."""
+def owner(path, value=None):
+    """Only in a trial: reads or writes past the rules, to look at what is really stored or to make a meetup older than it is."""
     assert TRIAL
-    return call(f"{DB}/{path}.json?x=1{NS}", "PUT", value, Authorization="Bearer owner")
+    return call(f"{DB}/{path}.json?x=1{NS}", "GET" if value is None else "PUT", value, Authorization="Bearer owner")
 
 
 class Friend:

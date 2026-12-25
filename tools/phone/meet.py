@@ -336,7 +336,8 @@ def edges():
     p.tap("Leave the meetup")
     p.tap(re.compile("^Leave$"))
     wait("closed", lambda: f.meetup().get("closed", {}).get("why") == "left")
-    assert not f.live(me) and me not in f.meetup().get("people", {})
+    assert f.denied(lambda: f.live(me)), "live positions can be read after the end"
+    assert me not in f.meetup().get("people", {})
     p.see("Hello, Meena")
     ok("left: the friend is told and nothing of me is left in the database")
     p.tap("Settings")

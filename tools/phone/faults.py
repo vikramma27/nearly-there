@@ -56,6 +56,9 @@ for name in ("fused", "gps", "network"):
 p.tap("Leave the meetup")
 p.tap(re.compile("^Leave$"))
 p.see("Hello, Meena")
+wait("closed", lambda: f.meetup().get("closed", {}).get("why") == "left")
+assert owner(f"live/{f.m}") is None, "a position was left in the database"
+ok("left: the last position is deleted, not only hidden")
 
 # What Firebase does to guests after 30 days. Two hours later the phone's old proof has run out as well.
 call(AUTH.replace("identitytoolkit.googleapis.com", "emulator/v1/projects/nearly-there-app/accounts"), "DELETE", Authorization="Bearer owner")

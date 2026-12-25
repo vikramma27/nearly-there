@@ -12,6 +12,7 @@ import androidx.credentials.exceptions.GetCredentialException
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseException
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
@@ -72,9 +73,12 @@ class Cloud(private val c: Context) {
 
     /** Signs in as a guest when nobody is signed in, or when the old guest account is gone: Firebase deletes guests that were away for 30 days. */
     suspend fun person(): String = limit {
-        auth.currentUser?.let { u -> try { u.getIdToken(false).await(); return@limit u.uid } catch (e: FirebaseAuthInvalidUserException) { auth.signOut() } }
+        auth.currentUser?.let { u -> try { u.getIdToken(false).await(); return@limit u.uid } catch (e: FirebaseException) { if (gone(e)) auth.signOut() else throw e } }
         auth.signInAnonymously().await().user!!.uid
     }
+
+    /** Firebase has two answers for an account that no longer exists, and packs one of them into a general error. */
+    private fun gone(e: FirebaseException) = e is FirebaseAuthInvalidUserException || "INVALID_REFRESH_TOKEN" in e.message.orEmpty()
 
     /** The Google name, or null when the person closed the window. A guest keeps their account and gets Google added to it. */
     suspend fun google(a: Activity): String? {
@@ -93,8 +97,8 @@ class Cloud(private val c: Context) {
     suspend fun deleteAccount(a: Activity) {
         val u = auth.currentUser ?: return
         try { limit { u.delete().await() } }
-        catch (e: FirebaseAuthInvalidUserException) { /* already gone */ }
         catch (e: FirebaseAuthRecentLoginRequiredException) { google(a) ?: throw Trouble(Trouble.Kind.FAILED); limit { auth.currentUser?.delete()?.await() } }
+        catch (e: FirebaseException) { if (!gone(e)) throw e }
         auth.signOut()
     }
 
