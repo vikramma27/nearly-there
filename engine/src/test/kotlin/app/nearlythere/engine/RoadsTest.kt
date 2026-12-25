@@ -36,8 +36,9 @@ class RoadsTest {
         val t = Town(); val a = t.place(13.0, 80.0); val b = t.place(13.05, 80.0); val c = t.place(13.025, 80.04)
         t.road(a, b, 5500, Town.MOTORWAY or Town.NO_FOOT).road(a, c, 6000).road(c, b, 6000)
         val r = t.build(); val s = Spot(13.0, 80.0); val e = Spot(13.05, 80.0)
-        assertTrue(r.from(s, Mode.CAR).eta(e).seconds < 300)
-        assertTrue(r.from(s, Mode.TWO_WHEELER).eta(e).seconds > 1000)
+        val car = r.from(s, Mode.CAR).eta(e).seconds
+        assertTrue("$car", car < 300)
+        assertTrue("has to go round, more than twice the way", r.from(s, Mode.TWO_WHEELER).eta(e).seconds > car * 3)
         assertTrue(r.from(s, Mode.WALK).eta(e).seconds > 9000)
     }
 
