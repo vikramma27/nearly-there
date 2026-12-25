@@ -10,6 +10,7 @@ How everything is put together, for whoever has to do it again. Nothing here cos
 | Watch app | folder `watch/` of the same repository, same signing key as the phone's app, or the two do not hear each other | the GitHub account |
 | Landing page and APK | GitHub `vikramma27/nearly-there-app` (always public) | the GitHub account |
 | Sign-in, database, invite page | Firebase project `nearly-there-app`, Spark plan | the Google account that made it |
+| Live places and roads | workflows **Live data** and **Page** of `nearly-there-app`; its Pages setting must be "GitHub Actions" | the GitHub account |
 | Signing key | folder `private/` on the owner's PC, and GitHub secrets | the owner |
 
 ## Keep safe

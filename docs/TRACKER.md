@@ -63,6 +63,11 @@ Firebase project: `nearly-there-app`, Realtime Database in Singapore, guest and 
 | N7 | Runs on with the screen off or another screen open; Stop sharing stays one tap away | yes | no |
 | D1 | Redesign of all regular screens and elements, by day, by night, in Tamil and with large letters | yes | no |
 | N8 | Real drives over three real flyovers, both ways | - | owner |
+| L1 | Places and roads made anew every two hours from the newest map, compared and driven over before they are published | yes | [live data](https://github.com/vikramma27/nearly-there-app/actions/runs/51824065660): 7,453 places and 2.1 million road pieces, five minutes from the map to the published files |
+| L2 | The app fetches the newest places and roads by itself, from two sources, and refuses damaged ones | yes | no |
+| L3 | Dates in the app; warnings when data is old, when only an old entry knows a place, when a settled place is gone | yes | no |
+| L4 | Arrival times follow the speed really driven | yes | [engine](https://github.com/vikramma27/nearly-there/actions/runs/51823967858) |
+| L5 | Live traffic jams further ahead | no | needs the owner's decision: a free TomTom account would get to see parts of the map around the trip |
 | W1 | Watch app: every stage of the meetup, two lights around the edge | yes | no |
 | W2 | The way ahead in 3D on the wrist, next sign, distance | yes | no |
 | W3 | Buzz with its own feel for left, right, up, below | yes | no |
@@ -112,6 +117,10 @@ New edge cases found while building go below, from E28.
 | E29 | Phone with little memory cannot load all roads: use the main-roads file | yes | phones: 192 MB of memory |
 | E30 | Riding slowly past the venue must not count as arrived | yes | engine |
 | E31 | Name with invisible or text-turning characters | yes | no |
+| E32 | A phone whose direction sensor is stuck causes one new way after the other | yes | [engine](https://github.com/vikramma27/nearly-there/actions/runs/51823967858) |
+| E33 | A network that does not reach every server of GitHub (seen on the owner's own connection) | yes | no |
+| E34 | The connection to the database gets stuck while an invite is made | yes | no |
+| E35 | "Is offline" was said in the moment a friend set off (also in 1.0) | yes | no |
 
 ## Acceptance
 
