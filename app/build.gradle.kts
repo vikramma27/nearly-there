@@ -15,7 +15,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0"
         buildConfigField("String", "FIREBASE_API_KEY", "\"${secret("FIREBASE_API_KEY").ifEmpty { "missing" }}\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT", "\"${secret("GOOGLE_WEB_CLIENT").ifEmpty { "missing" }}\"")
         // Two kinds of phones, and the emulator that GitHub tests on.
@@ -64,5 +64,6 @@ dependencies {
     implementation("androidx.credentials:credentials:1.6.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
-    implementation("org.maplibre.gl:android-sdk:13.8.1")
+    // The plain "android-sdk" draws only with Vulkan and crashes on phones without it.
+    implementation("org.maplibre.gl:android-sdk-opengl:13.8.1")
 }

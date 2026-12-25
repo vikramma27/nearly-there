@@ -25,6 +25,7 @@ if p.sdk >= 33:
 p.see("Stop sharing", 30)
 wait("my position", lambda: f.live(me))
 p.sh("input keyevent 3")
+time.sleep(4)  # while the app is still on the screen it says it there
 age(f, 166)
 p.notice("This meetup ends in 15 minutes")
 p.open()

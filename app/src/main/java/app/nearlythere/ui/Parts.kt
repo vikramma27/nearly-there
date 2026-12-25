@@ -224,7 +224,7 @@ class Doing(private val scope: CoroutineScope, private val failed: (Throwable) -
     operator fun invoke(work: suspend () -> Unit) {
         if (busy) return
         busy = true
-        scope.launch { try { work() } catch (e: Exception) { if (e is CancellationException) throw e; failed(e) } finally { busy = false } }
+        scope.launch { try { work() } catch (e: Exception) { if (e is CancellationException) throw e; android.util.Log.w("NearlyThere", "trouble: $e"); failed(e) } finally { busy = false } }
     }
 }
 @Composable

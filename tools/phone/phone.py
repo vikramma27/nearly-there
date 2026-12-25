@@ -162,7 +162,10 @@ class Phone:
         return [l.split(": ", 1)[-1].strip() for l in self.adb("logcat", "-d", "-s", tag + ":I").splitlines() if tag in l]
 
     def crash(self):
-        return [l for l in self.adb("logcat", "-d", "-b", "crash").splitlines() if l.strip() and "beginning of" not in l]
+        """Crashes of our app only. The test phone's own keyboard falls over now and then."""
+        lines = self.adb("logcat", "-d", "-b", "crash").splitlines()
+        ours = {l.split()[2] for l in lines if f"Process: {APP}," in l or f">>> {APP} <<<" in l}
+        return [l for l in lines if len(l.split()) > 2 and l.split()[2] in ours]
 
     def notices(self):
         return re.findall(r"android\.title=(?:String|SpannableString) \((.*)\)", self.sh("dumpsys notification --noredact"))

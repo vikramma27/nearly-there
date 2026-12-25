@@ -30,7 +30,7 @@ Counted with `tools/data/forks.py` on the Tamil Nadu extract of 25 December 2026
 4. **Quiet in between.** A card for every bend teaches people to ignore cards. Only forks, real turns and U-turns speak.
 5. **After the fork.** "You are on the flyover" or "You are below it", with how far it goes on.
 6. **If it went wrong.** The new way is worked out on the phone at once and said calmly: "You are below the flyover. Go on, new way in 400 m." Never "turn back" on a one-way road.
-7. **Two people.** The friend's phone sees "Meena took the other road, 4 min later". No other maps app can say that, because only this one knows both.
+7. **Two people.** The friend's phone sees "Meena took the other road, 4 min later". This app knows both, so it can say so.
 
 ## The hard part, said honestly
 
@@ -49,7 +49,7 @@ These are weighed together. While they do not agree, the app does not pretend: i
 
 | Step | Work | Done when |
 |---|---|---|
-| 1 | Road file with bends, names, above/below and one-way slip roads for big roads | Size measured. Limit: 15 MB more in the app |
+| 1 | Road file with bends, names, above/below and one-way slip roads | Measured on 25 December 2026: about 3 MB more for the bends and names of all roads down to tertiary (82,219 roads, 6,051 names). Streets come on top. Limit: 10 MB more in the app |
 | 2 | Way as a list of steps, with forks found as in `forks.py` | The 266 flyover forks of Chennai give the right sentence, both ways |
 | 3 | Following the way, noticing a wrong road, new way in under 2 s | Recorded drives played back on GitHub's phones, also with 15 m of GPS error |
 | 4 | Above or below from air pressure and way | Played-back drives; never says a level it does not know |

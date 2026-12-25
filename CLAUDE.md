@@ -10,6 +10,7 @@ Native Android app that helps two people in Tamil Nadu agree on a fair meeting p
 | `docs/PROPOSAL.md` | Identity, design, stack, limits, phases |
 | `docs/TRACKER.md` | Progress on every requirement, edge case and acceptance test |
 | `docs/DECISIONS.md` | What was decided, by whom and why |
+| `docs/GUIDANCE.md` | Design for directions at flyovers and service roads, for the version after 1.0 |
 
 ## Rules that must not be broken
 

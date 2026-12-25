@@ -119,12 +119,26 @@ private class Line(val xy: FloatArray) {
         val i = index(at); val w = d[i] - d[i - 1]; val t = if (w > 0) ((at - d[i - 1]) / w).coerceIn(0f, 1f) else 0f
         out[0] = xy[2 * i - 2] + (xy[2 * i] - xy[2 * i - 2]) * t; out[1] = xy[2 * i - 1] + (xy[2 * i + 1] - xy[2 * i - 1]) * t
     }
-    fun part(from: Float, to: Float, path: Path, p: FloatArray) {
+    /** The piece between two distances, in pixels of the screen, and only where it can be seen: Android 8 draws nothing at all when a path is larger than its picture memory. */
+    fun part(from: Float, to: Float, path: Path, p: FloatArray, view: Eye) {
         path.rewind(); if (to <= from || d.size < 2) return
-        at(from, p); path.moveTo(p[0], p[1])
-        var i = index(from); while (i < d.size && d[i] < to) { path.lineTo(xy[2 * i], xy[2 * i + 1]); i++ }
-        at(to, p); path.lineTo(p[0], p[1])
+        at(from, p); var x = view.x(p[0]); var y = view.y(p[1]); var pen = false
+        fun go(u: Float, v: Float) {
+            if (view.sees(x, y, u, v)) { if (!pen) path.moveTo(x, y); path.lineTo(u, v); pen = true } else pen = false
+            x = u; y = v
+        }
+        var i = index(from)
+        while (i < d.size && d[i] < to) { val u = view.x(xy[2 * i]); val v = view.y(xy[2 * i + 1]); if (kotlin.math.abs(u - x) + kotlin.math.abs(v - y) > 1.5f) go(u, v); i++ }
+        at(to, p); go(view.x(p[0]), view.y(p[1]))
     }
+
+    /** From metres to pixels. */
+    class Eye(var cx: Float = 0f, var cy: Float = 0f, var cz: Float = 1f, var w: Float = 0f, var h: Float = 0f) {
+        fun x(x: Float) = (x - cx) * cz + w / 2
+        fun y(y: Float) = (y - cy) * cz + h / 2
+        fun sees(x: Float, y: Float, u: Float, v: Float) = max(x, u) > -EDGE && min(x, u) < w + EDGE && max(y, v) > -EDGE && min(y, v) < h + EDGE
+    }
+    private companion object { const val EDGE = 60f }
 }
 
 /** Chennai with the routes of the landing page's film, cut out of the app's own data by tools/site/scene.py. */
@@ -243,7 +257,7 @@ private class Film(private val dp: Float, private val sized: () -> Unit) {
 
         when (act) {
             Act.MEETING -> {
-                val u = if (still) 5.6f else t % 13f; val go = ease(span(u, .6f, 8.6f))
+                val u = if (still) 4.7f else t % 13f; val go = ease(span(u, .6f, 8.6f))
                 ride(me, wayA, go, ax, ay); ride(other, wayB, go, bx, by); goA = go; goB = go; trail = 1 - span(u, 11.6f, 12.6f); place = trail
                 if (u > 8.3f && u < 12.6f) party = u - 8.3f
                 me.on = u < 12.4f && u > .1f; other.on = me.on
@@ -283,7 +297,7 @@ private class Film(private val dp: Float, private val sized: () -> Unit) {
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND }
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = 17 * dp; isFakeBoldText = true }
     private val halo = Bitmap.createBitmap(128, 128, Bitmap.Config.ALPHA_8).also { b -> Canvas(b).drawCircle(64f, 64f, 64f, Paint().apply { shader = RadialGradient(64f, 64f, 64f, 0xAA000000.toInt(), 0, Shader.TileMode.CLAMP) }) }
-    private val path = Path(); private val box = android.graphics.RectF()
+    private val path = Path(); private val eye = Line.Eye(); private val box = android.graphics.RectF()
     private var shade: Shader? = null; private var shadeFor = 0f to 0f
 
     private fun colour(p: Paint, c: Int, a: Float) { p.color = c; p.alpha = ((c ushr 24) * (a * light).coerceIn(0f, 1f)).toInt() }
@@ -295,8 +309,9 @@ private class Film(private val dp: Float, private val sized: () -> Unit) {
         val b = back ?: return
         if (cz == 0f || s.open < 1f) return
         k.save(); k.clipRect(0f, 0f, w, min(h, s.open + 40 * dp)); k.translate(0f, -min(s.scrolled, s.open) * .42f)
-        fun sx(x: Float) = (x - cx) * cz + w / 2
-        fun sy(y: Float) = (y - cy) * cz + h / 2
+        val eye = eye; eye.cx = cx; eye.cy = cy; eye.cz = cz; eye.w = w; eye.h = h
+        fun sx(x: Float) = eye.x(x)
+        fun sy(y: Float) = eye.y(y)
         fun roads(c: Int, a: Float) { colour(paint, c, a); k.save(); k.translate(sx(b.left), sy(b.top)); k.scale(b.size * cz, b.size * cz); k.drawBitmap(b.image, 0f, 0f, paint); k.restore() }
         roads(ROAD, .92f)
 
@@ -307,12 +322,10 @@ private class Film(private val dp: Float, private val sized: () -> Unit) {
 
         if (trail > 0) for ((line, go, c) in arrayOf(Triple(wayB, goB, RED), Triple(wayA, goA, YELLOW))) {
             line ?: continue
-            k.save(); k.translate(w / 2, h / 2); k.scale(cz, cz); k.translate(-cx, -cy)
-            line.part(0f, line.length * go, path, p)
-            for (i in 0..2) { stroke.strokeWidth = GLOW[i] * dp / cz; colour(stroke, c, GLOWS[i] * trail); k.drawPath(path, stroke) }
+            line.part(0f, line.length * go, path, p, eye)
+            for (i in 0..2) { stroke.strokeWidth = GLOW[i] * dp; colour(stroke, c, GLOWS[i] * trail); k.drawPath(path, stroke) }
             // While they choose, light runs along the way to the best place.
-            if (pulse) { val at = (clock / 3.4f) % 1.25f; line.part(line.length * (at - .16f).coerceIn(0f, 1f), line.length * at.coerceIn(0f, 1f), path, p); stroke.strokeWidth = 5 * dp / cz; colour(stroke, c, 1f); k.drawPath(path, stroke) }
-            k.restore()
+            if (pulse) { val at = (clock / 3.4f) % 1.25f; line.part(line.length * (at - .16f).coerceIn(0f, 1f), line.length * at.coerceIn(0f, 1f), path, p, eye); stroke.strokeWidth = 5 * dp; colour(stroke, c, 1f); k.drawPath(path, stroke) }
         }
 
         for (i in near.indices step 2) if (near[i] != px || near[i + 1] != py) {
@@ -327,16 +340,19 @@ private class Film(private val dp: Float, private val sized: () -> Unit) {
             if (act != Act.SETTLED || party < 2.6f) { val u = (party / 3.4f) % 1f; val r = u * hypot(w, s.open); path.rewind(); path.addCircle(x, y, r, Path.Direction.CW); path.addCircle(x, y, max(0f, r - 120 * dp), Path.Direction.CCW); k.save(); k.clipPath(path); roads(if (act == Act.SETTLED) MINT else YELLOW, 1 - u); k.restore() }
             for (i in 0..2) { val u = ((party + i * .85f) / 2.6f) % 1f; if (act == Act.SETTLED && party > 4f) break; stroke.strokeWidth = 3 * dp; colour(stroke, MINT, (1 - u) * .9f); k.drawCircle(x, y, (16 + u * 120) * dp, stroke) }
         }
+        val pop = if (party in 0f..0.6f) 1 + .6f * sin(party / .6f * PI.toFloat()) else 1f
+        if (place > 0) glow(k, sx(px), sy(py), 44 * dp * pop, GREEN, place)
+        for ((d, c) in arrayOf(other to RED, me to YELLOW)) if (d.seen > .01f && (d === me || d.seen > .9f)) glow(k, sx(d.x), sy(d.y), 52 * dp, c, d.seen)
         if (place > 0) {
-            val pop = if (party in 0f..0.6f) 1 + .6f * sin(party / .6f * PI.toFloat()) else 1f; val x = sx(px); val y = sy(py)
-            glow(k, x, y, 44 * dp * pop, GREEN, place); colour(paint, WHITE, place); k.drawCircle(x, y, 12.5f * dp * pop, paint); colour(paint, GREEN, place); k.drawCircle(x, y, 9.5f * dp * pop, paint)
+            val x = sx(px); val y = sy(py)
+            colour(paint, WHITE, place); k.drawCircle(x, y, 12.5f * dp * pop, paint); colour(paint, GREEN, place); k.drawCircle(x, y, 9.5f * dp * pop, paint)
         }
         // Side by side when they meet, not on top of each other.
         val beside = if (act == Act.TOGETHER || act == Act.MEETING) span(goA, .93f, 1f) * 19 * dp else 0f
         for ((d, c, ink) in arrayOf(Triple(other, RED, WHITE), Triple(me, YELLOW, NIGHT))) if (d.seen > .01f) {
             val far = (1 - d.seen) * if (d === other) 180 * dp else 0f // the friend comes flying in
             val x = sx(d.x) + (if (d === me) -beside else beside) + far; val y = sy(d.y) - far * .6f; val r = 15.5f * dp * (.6f + .4f * d.seen)
-            glow(k, x, y, 52 * dp, c, d.seen); colour(paint, WHITE, d.seen); k.drawCircle(x, y, r + 2.6f * dp, paint); colour(paint, c, d.seen); k.drawCircle(x, y, r, paint)
+            if (d === other && d.seen <= .9f) glow(k, x, y, 52 * dp, c, d.seen); colour(paint, WHITE, d.seen); k.drawCircle(x, y, r + 2.6f * dp, paint); colour(paint, c, d.seen); k.drawCircle(x, y, r, paint)
             if (d.letter.isNotEmpty()) { colour(text, ink, d.seen); k.drawText(d.letter, x, y - (text.ascent() + text.descent()) / 2, text) }
         }
         k.restore()

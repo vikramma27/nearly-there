@@ -66,6 +66,12 @@ class Session(private val app: NearlyThere) {
     private var alerts = Alerts()
     private val open get() = _state.value as? State.Open
 
+    /**
+     * What must be finished once it has begun. A tap often makes its own screen go away, and with it everything that the screen had started:
+     * sharing that was cut off halfway counted as switched off.
+     */
+    private suspend fun <T> firm(work: suspend () -> T): T = scope.async { work() }.await()
+
     // --- begin ---
 
     private val random = SecureRandom()
@@ -76,7 +82,7 @@ class Session(private val app: NearlyThere) {
         if (start != null) put("start", mapOf("lat" to start.spot.lat, "lon" to start.spot.lon, "rough" to start.rough))
     }
 
-    suspend fun create(mode: Mode, start: Start, wanted: Set<Category>, inMinutes: Int?) = offlineIfFailed {
+    suspend fun create(mode: Mode, start: Start, wanted: Set<Category>, inMinutes: Int?) = firm { offlineIfFailed {
         val uid = cloud.person(); cloud.connect()
         val m = newId()
         cloud.put("meetups/$m" to buildMap<String, Any> {
@@ -91,10 +97,10 @@ class Session(private val app: NearlyThere) {
             break
         } catch (e: Denied) { if (attempt == 4) throw Trouble(Trouble.Kind.FAILED) }
         begin(m, c, uid, true)
-    }
+    } }
 
     /** Returns true when this is the person's own invite. Then their meetup is simply opened again. */
-    suspend fun join(c: String): Boolean = offlineIfFailed {
+    suspend fun join(c: String): Boolean = firm { offlineIfFailed {
         val t = System.nanoTime()
         val uid = cloud.person(); cloud.connect()
         val found = try { cloud.get("codes/$c") as? Map<*, *> } catch (e: Denied) { null }
@@ -110,7 +116,7 @@ class Session(private val app: NearlyThere) {
         Log.i("NearlyThere", "joined in ${(System.nanoTime() - t) / 1_000_000} ms")
         begin(m, c, uid, own)
         own
-    }
+    } }
 
     private suspend fun <T> offlineIfFailed(work: suspend () -> T): T = try { work() } catch (e: Exception) {
         if (id == null) cloud.offline()
@@ -258,8 +264,8 @@ class Session(private val app: NearlyThere) {
     suspend fun useThisPhone() { val o = open ?: return; val p = o.mine ?: return; change("people/${o.me}" to person(p.mode, p.start?.let { Start(it, p.rough) }) + if (p.trip == Trip.ARRIVED) mapOf("trip" to "ARRIVED", "arrivedAt" to p.arrivedAt) else if (p.trip != null) mapOf("trip" to "STOPPED") else emptyMap()) }
 
     /** Only called from a tap on a visible button. The position goes nowhere before this. */
-    suspend fun share() {
-        val o = open ?: return
+    suspend fun share() = firm {
+        val o = open ?: return@firm
         _sharing.value = true
         try { change("people/${o.me}/trip" to Trip.SHARING.name); arm(); TripService.start(app) } catch (e: Exception) { _sharing.value = false; throw e }
     }

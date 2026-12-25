@@ -4,6 +4,11 @@ Newest first. "Owner" means the owner decided. "Proposed" needs the owner's appr
 
 | Date | Decision | By | Why |
 |---|---|---|---|
+| 25 Dec 2026 | One continuous film of a night city lies behind every screen and shows how the meetup stands, drawn from the roads that come with the app. It stands still when the phone has animations off or saves battery | Agent, after the owner asked for a more cinematic app | The first version was plain forms; the owner wants immersive and animated |
+| 25 Dec 2026 | Version 1 still hands turn-by-turn directions to the person's maps app. Own guidance at flyovers ("up or below, not left or right") is designed in `GUIDANCE.md` for the version after it | Agent, on the owner's wish | 2,180 real flyover forks counted. It needs a new road file, a voice and real test drives, and the PRD asks for the hand-off |
+| 25 Dec 2026 | A script on the owner's PC publishes the app that passed the tests, not a workflow | Agent | A workflow would need another access token with rights on the public repository |
+| 25 Dec 2026 | The road files end in `.ntr`, not `.gz`, and the build compares every data file in the app with the original | Agent | Android's build tools unpack `.gz` files and drop the ending; the app crashed on GitHub's phones |
+| 25 Dec 2026 | On Android 12 and later the app asks for exact positions, with plain GPS behind the combined source | Agent | GitHub's Android 16 phone gave no position within 12 seconds |
 | 25 Dec 2026 | Invite links use `nearly-there-app.web.app/m/CODE`. The page only shows the code and never sends it anywhere | Agent | Works without the app installed; Android opens the app directly once it is installed |
 | 25 Dec 2026 | The landing page film uses Chennai's real roads and two routes from the app's own data | Agent | Nothing on the page is invented |
 | 25 Dec 2026 | A restart, a killed app or a second phone never resumes sharing; the friend sees "stopped" and one tap starts it again | Agent | PRD E8 |

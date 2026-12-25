@@ -140,6 +140,7 @@ def host():
     p.see("Kavin is on the way")
     p.picture("6-trip")
     p.sh("input keyevent 3")
+    time.sleep(4)
     f.send(towards(T_NAGAR, spot, .8), 280)
     p.notice("Kavin is nearly there")
     ok("friend's position and time are shown; told when they are near, with the app in the background")
