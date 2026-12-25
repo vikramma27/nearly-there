@@ -75,7 +75,7 @@ fun Picker(nt: NearlyThere, title: String, first: Spot?, onBack: () -> Unit, onD
     var query by remember { mutableStateOf("") }; var jump by remember { mutableIntStateOf(0) }
     fun go(s: Spot) { centre = s; chosen = s; query = ""; jump++ }
     val venues by produceState(emptyList<Venue>()) { value = nt.data.venues.await() }
-    val found by produceState(emptyList<Venue>(), query, venues) { delay(200); value = if (query.isBlank()) emptyList() else withContext(Dispatchers.Default) { Search.find(query, venues, chosen, 5) } }
+    val found by produceState<List<Venue>?>(null, query, venues) { value = null; delay(200); value = if (query.isBlank() || venues.isEmpty()) null else withContext(Dispatchers.Default) { Search.find(query, venues, chosen, 5) } }
     Surface(Modifier.fillMaxSize(), color = Ink.night, contentColor = androidx.compose.ui.graphics.Color.White) { MaterialTheme(night) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -84,8 +84,9 @@ fun Picker(nt: NearlyThere, title: String, first: Spot?, onBack: () -> Unit, onD
             }
             Column(Modifier.padding(horizontal = 16.dp)) {
                 Field(query, stringResource(R.string.search_near), search = true) { query = it }
-                for (v in found) Row(Modifier.fillMaxWidth()) { VenueLine(v) { go(v.spot) } }
-                if (query.isBlank()) Row(Modifier.fillMaxWidth().horizontal()) { Chips(CITIES, { false }, { stringResource(it.first) }) { go(it.second) } }
+                for (v in found.orEmpty()) Row(Modifier.fillMaxWidth()) { VenueLine(v) { go(v.spot) } }
+                if (found?.isEmpty() == true) Small(stringResource(R.string.near_none), Modifier.padding(vertical = 6.dp))
+                if (query.isBlank() || found?.isEmpty() == true) Row(Modifier.fillMaxWidth().horizontal()) { Chips(CITIES, { false }, { stringResource(it.first) }) { go(it.second) } }
             }
             MapBox(Modifier.fillMaxWidth().weight(1f).heightIn(min = 160.dp), stringResource(R.string.map_pick), emptyList(), centre, 13.0, jump) { chosen = it }
             Box(Modifier.padding(16.dp)) { Big(stringResource(R.string.use_this_spot), pic = R.drawable.i_check) { onDone(chosen) } }

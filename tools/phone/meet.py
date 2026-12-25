@@ -209,6 +209,7 @@ def guest():
     time.sleep(3)
     p.picture("2-picker")
     print("    found for 'Chennai Central':", [w for w in p.texts() if w][:12])
+    p.see("Not known here", 10, scroll=False)
     p.type("")
     if p.has("Clear"):
         p.tap("Clear")
