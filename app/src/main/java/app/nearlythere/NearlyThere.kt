@@ -14,8 +14,9 @@ class NearlyThere : Application() {
     val where by lazy { Where(this) }
     val notices by lazy { Notices(this) }
     val guide by lazy { Guide(this) }
+    val wrist by lazy { Wrist(this) }
     val session by lazy {
-        Session(this).also { s -> CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch { s.said.collect { if (!visible) notices.say(it) } } }
+        Session(this).also { s -> CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch { s.said.collect { if (!visible) notices.say(it) } }; wrist.follow(s) }
     }
 
     /** A code from an invite link that the person has just tapped. */

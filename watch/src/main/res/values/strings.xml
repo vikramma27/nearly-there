@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Nearly There</string>
+    <string name="looking">Looking for your phone</string>
+    <string name="no_phone">Your phone is out of reach</string>
+    <string name="no_app">Install or update Nearly There on your phone</string>
+    <string name="silent">Open Nearly There on your phone</string>
+    <string name="none">No meetup right now</string>
+    <string name="none_text">Start one on your phone.</string>
+    <string name="places">Choose the place on your phone</string>
+    <string name="settled">You are meeting here</string>
+    <string name="settled_text">Set off on your phone.</string>
+    <string name="you">You</string>
+    <string name="here">You\'re here</string>
+    <string name="both">Both here!</string>
+    <string name="im_here">I\'m here</string>
+    <string name="stop_sharing">Stop sharing</string>
+    <string name="end">End directions</string>
+    <string name="voice_on">Voice on</string>
+    <string name="voice_off">Voice off</string>
+    <string name="min">min</string>
+    <string name="lost">The way comes back soon</string>
+    <string name="on_the_way">On the way</string>
+    <string name="channel">Your trip</string>
+    <string name="d_m">%1$d m</string>
+    <string name="d_km">%1$s km</string>
+    <string name="more">More below</string>
+</resources>

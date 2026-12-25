@@ -225,15 +225,15 @@ class GuideTest {
     // --- the picture ---
 
     @Test fun `at the fork the lower road is drawn aside, and nowhere else`() {
-        val s = flyover(); val w = way(s, s.spot(0, -1000), s.spot(799, 400)); val scene = Scene(w)
+        val s = flyover(); val w = way(s, s.spot(0, -1000), s.spot(799, 400)); val scene = Picture(w)
         assertEquals(w.long, scene.route.long, .01f); for (m in listOf(0f, 500f, 990f)) assertEquals(w.track.at(m).x, scene.route.at(m).x, .2f)
         val real = w.track.at(1250f); val drawn = scene.route.at(1250f); assertEquals(-9f, real.x, .5f); assertTrue("${drawn.x}", drawn.x in -19f..-16f)
         for (i in 1 until scene.route.x.size) { val d = scene.route.d[i] - scene.route.d[i - 1]; if (d > 0) assertTrue("no jumps at ${scene.route.d[i]}", kotlin.math.hypot(scene.route.x[i] - scene.route.x[i - 1], scene.route.y[i] - scene.route.y[i - 1]) < d * 1.6f + 2) }
-        val up = Scene(way(s, s.spot(0, -1000), s.spot(0, 1999))); assertEquals("the flyover stays where it is", 0f, up.route.at(1300f).x, .3f)
+        val up = Picture(way(s, s.spot(0, -1000), s.spot(0, 1999))); assertEquals("the flyover stays where it is", 0f, up.route.at(1300f).x, .3f)
     }
 
     @Test fun `flyovers stand on pillars and the way lies on top`() {
-        val s = flyover(); val scene = Scene(way(s, s.spot(0, -1000), s.spot(0, 1999))); val (strips, blocks) = scene.around(0f, 300f, 600f)
+        val s = flyover(); val scene = Picture(way(s, s.spot(0, -1000), s.spot(0, 1999))); val (strips, blocks) = scene.around(0f, 300f, 600f)
         assertTrue(blocks.count { it.what == Block.What.PILLAR } in 8..24); assertTrue(blocks.filter { it.what == Block.What.PILLAR }.all { it.base == 0f && it.top in 1.9f..Net.STOREY })
         assertTrue(strips.any { it.what == Strip.What.SHADOW } && strips.any { it.name == "Cross Road" })
         val (ground, solid) = scene.ahead(0f, scene.route.long); assertTrue(ground.size >= 2 && ground.all { it.what == Strip.What.ROUTE }); assertEquals(Net.STOREY + .4f, solid.maxOf { it.top }, .1f)
@@ -242,7 +242,7 @@ class GuideTest {
     }
 
     @Test fun `the camera turns and closes in softly`() {
-        val s = flyover(); val w = way(s, s.spot(0, -1000), s.spot(799, 400)); val scene = Scene(w); val c = Camera(13.05); var last: Aim? = null; var m = 0f
+        val s = flyover(); val w = way(s, s.spot(0, -1000), s.spot(799, 400)); val scene = Picture(w); val c = Camera(13.05); var last: Aim? = null; var m = 0f
         while (m < w.long - 5) { val l = c.behind(scene.route, m, 12f, w.signs.firstOrNull { it.at > m }, 1 / 30f); last?.let { assertTrue(abs(turn(it.bearing, l.bearing)) < 9); assertTrue(abs(it.zoom - l.zoom) < .05f) }; assertTrue(l.zoom in 16f..18.5f); last = l; m += .4f }
         val whole = c.whole(scene.route, 0f, 360f, 500f); assertEquals(0f, whole.tilt, 0f); assertTrue(whole.zoom < 15)
         assertEquals(whole, Camera.between(whole, last!!, 0f)); assertEquals(last!!.zoom, Camera.between(whole, last!!, 1f).zoom, .001f); assertEquals(100f, c.metres(c.zoom(100f)), .1f)

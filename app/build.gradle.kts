@@ -52,6 +52,7 @@ android {
 
 dependencies {
     implementation(project(":engine"))
+    implementation(project(":look"))
     implementation(platform("androidx.compose:compose-bom:2026.01.01"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")
@@ -64,6 +65,8 @@ dependencies {
     implementation("androidx.credentials:credentials:1.6.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
+    // The line to the watch. It runs over Bluetooth and costs nothing.
+    implementation("com.google.android.gms:play-services-wearable:20.0.1")
     // The plain "android-sdk" draws only with Vulkan and crashes on phones without it.
     implementation("org.maplibre.gl:android-sdk-opengl:13.8.1")
 }

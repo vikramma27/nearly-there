@@ -21,7 +21,7 @@ class Block(val what: What, val ring: FloatArray, val base: Float, val top: Floa
  * Where the two roads of a fork run so close together that nobody could tell them apart, the lower one is drawn further to the side. That is the only thing
  * that is not where it really is. How high a road is comes from "above" and "below" in the map, not from a measurement.
  */
-class Scene(val way: Way) {
+class Picture(val way: Way) {
     private val net = way.net
 
     /** The line of the way as it is drawn, with the same metres as the way itself. */
@@ -198,7 +198,7 @@ class Camera(private val lat: Double) {
         val p = route.at(at); val f = route.at(minOf(route.long, at + 14 + speed * 1.6f)); val b = if (hypot(f.x - p.x, f.y - p.y) > 2) bearing(f.x - p.x, f.y - p.y) else p.heading
         val gap = sign?.let { it.at - at } ?: Float.MAX_VALUE
         // Near a fork between two levels one has to see both roads at once.
-        val near = if (gap > 0) 1 - Scene.smooth((gap - 60) / 220) else 0f
+        val near = if (gap > 0) 1 - Picture.smooth((gap - 60) / 220) else 0f
         val want = (18.1f - .055f * speed.coerceIn(0f, 30f)).let { it + (18.35f - it) * near * if (sign?.kind?.levels == true) .75f else .9f }
         if (bearing.isNaN()) { bearing = b; zoom = want }
         val soft = 1 - Math.exp(-dt * 2.6).toFloat()
@@ -220,11 +220,11 @@ class Camera(private val lat: Double) {
     companion object {
         /** From one picture to another, with a small rise in between when they lie far apart, like a bird that takes off first. */
         fun between(a: Aim, b: Aim, t: Float): Aim {
-            val s = Scene.smooth(t)
+            val s = Picture.smooth(t)
             // Close up, the same step on the ground is a much longer one on the screen. So the place moves with the real scale, not with the zoom number.
             val za = Math.pow(2.0, -a.zoom.toDouble()); val zb = Math.pow(2.0, -b.zoom.toDouble()); val z = a.zoom + (b.zoom - a.zoom) * s
             val k = if (abs(za - zb) < 1e-9) s else ((za - Math.pow(2.0, -z.toDouble())) / (za - zb)).toFloat()
-            return Aim(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, (a.bearing + turn(a.bearing, b.bearing) * s + 360) % 360, z, a.tilt + (b.tilt - a.tilt) * Scene.smooth((t - .35f) / .65f))
+            return Aim(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, (a.bearing + turn(a.bearing, b.bearing) * s + 360) % 360, z, a.tilt + (b.tilt - a.tilt) * Picture.smooth((t - .35f) / .65f))
         }
     }
 }

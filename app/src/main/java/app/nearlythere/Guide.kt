@@ -38,7 +38,7 @@ class Guide(private val app: NearlyThere) {
         /** No way was found, or the phone may not know exactly where it is. */
         data class None(val place: Meetup.Place) : State
         /** [since] is when [now] was true, in time since the phone started. */
-        data class On(val place: Meetup.Place, val scene: Scene, val now: Now, val since: Long, val weak: Boolean, val arrived: Boolean) : State
+        data class On(val place: Meetup.Place, val scene: Picture, val now: Now, val since: Long, val weak: Boolean, val arrived: Boolean) : State
     }
 
     private val _state = MutableStateFlow<State>(State.Off)
@@ -100,7 +100,7 @@ class GuideService : Service() {
         val g = nt.guide; val words = Me.words(this@GuideService)
         if (wake == null) wake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nearlythere:guide").apply { acquire(Times.LIFE + Times.EXTENSION) }
         val v = voice ?: Voice(this@GuideService) { g.able.value = false }.also { voice = it }
-        var drive: Drive? = null; var goal: Net.Goal? = null; var scene: Scene? = null; val caller = Caller(); var preparing: Job? = null; var asked = 0L; var weakSince = 0L
+        var drive: Drive? = null; var goal: Net.Goal? = null; var scene: Picture? = null; val caller = Caller(); var preparing: Job? = null; var asked = 0L; var weakSince = 0L
         // When the meetup is over there is nothing to drive to.
         launch { nt.session.state.collect { if (it !is Session.State.Open && it !is Session.State.Opening) { g.stop(); stopSelf() } } }
         launch { air().collect { (hpa, at) -> drive?.air?.take(hpa, at) } }
@@ -111,7 +111,7 @@ class GuideService : Service() {
         // Someone may switch the position off, or never get one in a basement.
         launch { delay(45_000); if (drive == null && preparing == null) g.set(Guide.State.None(place)) }
         fun show(d: Drive, at: Long, weak: Boolean, arrived: Boolean = false) {
-            val sc = scene?.takeIf { it.way === d.way } ?: Scene(d.way).also { scene = it }
+            val sc = scene?.takeIf { it.way === d.way } ?: Picture(d.way).also { scene = it }
             g.set(Guide.State.On(place, sc, d.now(), at, weak, arrived))
         }
         try {
@@ -125,7 +125,7 @@ class GuideService : Service() {
                         val way = net?.let { withContext(Dispatchers.Default) { it.way(f.spot) } }
                         if (net == null || way == null) { g.set(Guide.State.None(place)); stopSelf(); return@launch }
                         Log.i("NearlyThere", "directions: ${way.long.toInt()} m, ${way.signs.size} signs, first way after ${(System.nanoTime() - t) / 1_000_000} ms")
-                        goal = net; drive = Drive(net, way).also { withContext(Dispatchers.Default) { scene = Scene(way) }; show(it, SystemClock.elapsedRealtime(), false) }
+                        goal = net; drive = Drive(net, way).also { withContext(Dispatchers.Default) { scene = Picture(way) }; show(it, SystemClock.elapsedRealtime(), false) }
                         if (g.spoken.value) v.say(Words.start(words, way, place.name))
                     }
                     return@collect
@@ -137,11 +137,11 @@ class GuideService : Service() {
                 show(d, f.at, false, news == Drive.News.ARRIVED)
                 if (news == Drive.News.NEW_WAY) Log.i("NearlyThere", "directions: new way after ${(System.nanoTime() - t) / 1_000_000} ms, ${d.way.long.toInt()} m")
                 when (news) {
-                    Drive.News.ARRIVED -> { Log.i("NearlyThere", "directions: arrived"); if (g.spoken.value) v.say(Words.arrived(words, d.way.signs.last(), place.name)); delay(6_000); g.stop(); stopSelf() }
+                    Drive.News.ARRIVED -> { Log.i("NearlyThere", "directions: arrived"); nt.wrist.buzz(Buzz.ARRIVED); if (g.spoken.value) v.say(Words.arrived(words, d.way.signs.last(), place.name)); delay(6_000); g.stop(); stopSelf() }
                     else -> {
                         if (news == Drive.News.NEW_WAY && g.spoken.value) v.say(Words.newWay(words, d.mistake))
                         // Spoken or not, a sign counts as said. Otherwise switching the voice on would bring up old ones.
-                        caller.take(d.way, now)?.let { c -> val text = Words.call(words, c); Log.i("NearlyThere", "says: $text"); if (g.spoken.value) v.say(text) }
+                        caller.take(d.way, now)?.let { c -> val text = Words.call(words, c); Log.i("NearlyThere", "says: $text"); if (c.stage != Call.Stage.FAR) nt.wrist.buzz(Buzz.of(c.sign)); if (g.spoken.value) v.say(text) }
                     }
                 }
                 // Too far from the roads that were opened: open those around here.

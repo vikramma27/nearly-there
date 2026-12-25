@@ -405,18 +405,7 @@ fun openMaps(c: android.content.Context, p: Meetup.Place, mode: Mode): Boolean {
 private fun FriendLine(nt: NearlyThere, o: Session.State.Open) {
     val f = o.friend ?: return Small(stringResource(R.string.waiting_friend))
     val live by nt.session.friend.collectAsState(); val now by nt.session.now.collectAsState()
-    val age = live?.let { ((now - it.at) / 1000).coerceAtLeast(0) } ?: 0
-    val (text, icon) = when (f.trip) {
-        null -> stringResource(R.string.f_not_started, f.name) to R.drawable.i_clock
-        app.nearlythere.engine.Trip.ARRIVED -> stringResource(R.string.said_arrived, f.name) to R.drawable.i_check
-        app.nearlythere.engine.Trip.STOPPED -> stringResource(R.string.said_stopped, f.name) to R.drawable.i_stop
-        app.nearlythere.engine.Trip.NO_PERMISSION -> stringResource(R.string.said_no_permission, f.name) to R.drawable.i_offline
-        app.nearlythere.engine.Trip.SHARING -> when (nt.session.presence(o, now)) {
-            Presence.OFFLINE -> stringResource(R.string.f_offline, f.name, stringResource(R.string.minutes, (age / 60).toInt().coerceAtLeast(2))) to R.drawable.i_offline
-            Presence.STALE -> stringResource(R.string.f_stale, f.name, age.toInt()) to R.drawable.i_warning
-            Presence.LIVE -> if (live?.spot == null) stringResource(R.string.f_first, f.name) to R.drawable.i_clock else if (live?.weak == true) stringResource(R.string.f_weak, f.name) to R.drawable.i_warning else stringResource(R.string.f_live, f.name) to R.drawable.i_pin
-        }
-    }
+    val (text, icon) = friendWords(LocalContext.current, f, live, now, nt.session.presence(o, now))
     Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { Pic(icon, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(text, style = type.bodyLarge) }
 }
 

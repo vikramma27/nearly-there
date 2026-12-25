@@ -28,7 +28,7 @@ class Notices(private val c: Context) {
 
     private fun open() = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     private fun tap(action: String) = PendingIntent.getService(c, action.hashCode(), Intent(c, TripService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE)
-    private fun base(channel: String) = NotificationCompat.Builder(c, channel).setSmallIcon(R.drawable.ic_stat).setColor(0xFF17153B.toInt()).setContentIntent(open())
+    private fun base(channel: String) = NotificationCompat.Builder(c, channel).setSmallIcon(app.nearlythere.look.R.drawable.ic_stat).setColor(0xFF17153B.toInt()).setContentIntent(open())
 
     /** Stays for as long as the position is shared, and says so. */
     fun trip(friend: String, sharing: Boolean, mine: Eta?, theirs: Int?): android.app.Notification {

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="looking">உங்கள் ஃபோனைத் தேடுகிறது</string>
+    <string name="no_phone">உங்கள் ஃபோன் அருகில் இல்லை</string>
+    <string name="no_app">ஃபோனில் Nearly There செயலியை நிறுவவும் அல்லது புதுப்பிக்கவும்</string>
+    <string name="silent">ஃபோனில் Nearly There செயலியைத் திறக்கவும்</string>
+    <string name="none">இப்போது சந்திப்பு எதுவும் இல்லை</string>
+    <string name="none_text">உங்கள் ஃபோனில் ஒன்றைத் தொடங்குங்கள்.</string>
+    <string name="places">ஃபோனில் இடத்தைத் தேர்ந்தெடுங்கள்</string>
+    <string name="settled">இங்கே சந்திக்கிறீர்கள்</string>
+    <string name="settled_text">உங்கள் ஃபோனில் புறப்படுங்கள்.</string>
+    <string name="you">நீங்கள்</string>
+    <string name="here">வந்துவிட்டீர்கள்</string>
+    <string name="both">இருவரும் வந்தாச்சு!</string>
+    <string name="im_here">நான் வந்துவிட்டேன்</string>
+    <string name="stop_sharing">பகிர்வதை நிறுத்து</string>
+    <string name="end">வழிகாட்டியை முடி</string>
+    <string name="voice_on">குரலை இயக்கு</string>
+    <string name="voice_off">குரலை நிறுத்து</string>
+    <string name="min">நிமி</string>
+    <string name="lost">வழி விரைவில் திரும்பும்</string>
+    <string name="on_the_way">வழியில்</string>
+    <string name="channel">உங்கள் பயணம்</string>
+    <string name="d_m">%1$d மீ</string>
+    <string name="d_km">%1$s கிமீ</string>
+    <string name="more">கீழே மேலும் உள்ளது</string>
+</resources>
