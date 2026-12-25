@@ -58,6 +58,7 @@ wait("arrived", lambda: f.meetup()["people"][me].get("trip") == "ARRIVED", 90)
 with Take(p, "8-both-here", 12):
     f.arrive()
     p.see("You both made it")
+assert "alert SET_OFF" in p.logs() and "alert OFFLINE" not in p.logs(), [l for l in p.logs() if l.startswith("alert")]
 f.wipe()
 print("   ", [x.strip() for x in p.sh("dumpsys gfxinfo app.nearlythere").splitlines() if re.search("Total frames|Janky frames:|percentile", x)][:7])
 c = p.crash()

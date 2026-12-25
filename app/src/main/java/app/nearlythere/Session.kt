@@ -235,7 +235,8 @@ class Session(private val app: NearlyThere) {
     private fun settle(m: String, p: Meetup.Place) = cloud.send("meetups/$m/venue" to map(p) + ("id" to p.id))
 
     fun ending(o: State.Open, now: Long) = Ending.of(now, o.m.end, o.m.firstArrival, o.m.bothArrived)
-    fun presence(o: State.Open, now: Long) = if (o.friend?.trip == Trip.SHARING) Presence.of(_friend.value?.at, now) else Presence.LIVE
+    /** Someone who has set off in this very moment is not offline: the phone has only not begun to listen yet. */
+    fun presence(o: State.Open, now: Long) = _friend.value?.takeIf { o.friend?.trip == Trip.SHARING }?.let { Presence.of(it.at, now) } ?: Presence.LIVE
 
     /** Once a second and on every change: what must be said, and is it over? */
     private fun look() {
@@ -245,7 +246,7 @@ class Session(private val app: NearlyThere) {
         val now = cloud.clock.now()
         val f = _friend.value
         val e = ending(o, now)
-        for (a in alerts.take(Scene(o.friend != null, o.m.venue?.id, o.friend?.trip, presence(o, now), f?.eta, e, o.m.extended))) _said.tryEmit(Said(a, o.friend?.name ?: "", o.m.venue?.name))
+        for (a in alerts.take(Scene(o.friend != null, o.m.venue?.id, o.friend?.trip, presence(o, now), f?.eta, e, o.m.extended))) { Log.i("NearlyThere", "alert $a"); _said.tryEmit(Said(a, o.friend?.name ?: "", o.m.venue?.name)) }
         when {
             o.m.bothArrived -> over(How.BOTH_HERE)
             e == Ending.EXPIRED -> over(How.EXPIRED)
