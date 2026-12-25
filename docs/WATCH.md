@@ -38,6 +38,8 @@ Switch **Wireless debugging** and **ADB debugging** off again. They are not need
 
 Scroll down for **Stop sharing**, **I'm here**, the voice and the end of the directions.
 
+**So that it stays in view:** during a trip the app should stay on the watch until the trip ends (Wear OS 5 or later). If the watch goes back to its face, look at **Settings > Display > Show last app**. It must not say **Never**. A tap on the small sign on the watch face opens the app again.
+
 ## What it does not do
 
 - It cannot start to share your position. Only the phone can.
