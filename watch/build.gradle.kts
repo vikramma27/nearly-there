@@ -50,5 +50,7 @@ dependencies {
     implementation("androidx.wear:wear:1.4.0")
     implementation("androidx.wear:wear-ongoing:1.1.1")
     implementation("com.google.android.gms:play-services-wearable:20.0.1")
+    // The line above brings a version that is too old to ask for permissions reliably.
+    constraints { implementation("androidx.fragment:fragment:1.8.9") }
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0")
 }
