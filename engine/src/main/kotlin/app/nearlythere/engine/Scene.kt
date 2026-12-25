@@ -187,14 +187,14 @@ class Scene(val way: Way) {
 }
 
 /** Where the picture is taken from. [bearing] in degrees, [tilt] 0 straight down. */
-data class Look(val x: Float, val y: Float, val bearing: Float, val zoom: Float, val tilt: Float)
+data class Aim(val x: Float, val y: Float, val bearing: Float, val zoom: Float, val tilt: Float)
 
 /** Holds the camera behind the person: further off at speed, close at a turn, and always moving softly. */
 class Camera(private val lat: Double) {
     private var bearing = Float.NaN; private var zoom = Float.NaN; private var tilt = 60f
 
     /** [dt] in seconds since the last picture. */
-    fun behind(route: Track, at: Float, speed: Float, sign: Sign?, dt: Float): Look {
+    fun behind(route: Track, at: Float, speed: Float, sign: Sign?, dt: Float): Aim {
         val p = route.at(at); val f = route.at(minOf(route.long, at + 14 + speed * 1.6f)); val b = if (hypot(f.x - p.x, f.y - p.y) > 2) bearing(f.x - p.x, f.y - p.y) else p.heading
         val gap = sign?.let { it.at - at } ?: Float.MAX_VALUE
         // Near a fork between two levels one has to see both roads at once.
@@ -203,14 +203,14 @@ class Camera(private val lat: Double) {
         if (bearing.isNaN()) { bearing = b; zoom = want }
         val soft = 1 - Math.exp(-dt * 2.6).toFloat()
         bearing = (bearing + turn(bearing, b) * soft + 360) % 360; zoom += (want - zoom) * (1 - Math.exp(-dt * .9).toFloat())
-        return Look(p.x, p.y, bearing, zoom, tilt)
+        return Aim(p.x, p.y, bearing, zoom, tilt)
     }
 
     /** The whole rest of the way from above, for the opening scene and the button "whole way". */
-    fun whole(route: Track, from: Float, wide: Float, high: Float): Look {
+    fun whole(route: Track, from: Float, wide: Float, high: Float): Aim {
         val t = route.cut(minOf(from, route.long - 1).coerceAtLeast(0f), route.long); val x0 = t.x.min(); val x1 = t.x.max(); val y0 = t.y.min(); val y1 = t.y.max()
         val metres = maxOf((x1 - x0) / wide, (y1 - y0) / high, .15f)
-        return Look((x0 + x1) / 2, (y0 + y1) / 2, 0f, zoom(metres).coerceIn(8f, 17f), 0f)
+        return Aim((x0 + x1) / 2, (y0 + y1) / 2, 0f, zoom(metres).coerceIn(8f, 17f), 0f)
     }
 
     /** Metres that one point of the screen covers at a zoom, and the other way round. */
@@ -219,12 +219,12 @@ class Camera(private val lat: Double) {
 
     companion object {
         /** From one picture to another, with a small rise in between when they lie far apart, like a bird that takes off first. */
-        fun between(a: Look, b: Look, t: Float): Look {
+        fun between(a: Aim, b: Aim, t: Float): Aim {
             val s = Scene.smooth(t)
             // Close up, the same step on the ground is a much longer one on the screen. So the place moves with the real scale, not with the zoom number.
             val za = Math.pow(2.0, -a.zoom.toDouble()); val zb = Math.pow(2.0, -b.zoom.toDouble()); val z = a.zoom + (b.zoom - a.zoom) * s
             val k = if (abs(za - zb) < 1e-9) s else ((za - Math.pow(2.0, -z.toDouble())) / (za - zb)).toFloat()
-            return Look(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, (a.bearing + turn(a.bearing, b.bearing) * s + 360) % 360, z, a.tilt + (b.tilt - a.tilt) * Scene.smooth((t - .35f) / .65f))
+            return Aim(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, (a.bearing + turn(a.bearing, b.bearing) * s + 360) % 360, z, a.tilt + (b.tilt - a.tilt) * Scene.smooth((t - .35f) / .65f))
         }
     }
 }

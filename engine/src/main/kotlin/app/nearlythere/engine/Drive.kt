@@ -51,6 +51,8 @@ class Drive(private val goal: Net.Goal, start: Way) {
     enum class News { NONE, NEW_WAY, ARRIVED }
 
     var way = start; private set
+    /** The fork at which the last new way became necessary, when the phone is sure that the other of its two roads was taken. */
+    var mistake: Sign? = null; private set
     val air = Air()
     private var at = 0f; private var speed = 0f; private var going: Float? = null
     private var last: Fix? = null; private var anchor: Fix? = null
@@ -92,6 +94,7 @@ class Drive(private val goal: Net.Goal, start: Way) {
             val new = goal.way(f.spot, going, on)
             renewed = f.at; missed = 0
             if (new == null || on == null && new.halves.firstOrNull() == way.half(at) && own.off <= limit) { lost = new == null; return News.NONE }
+            mistake = s.takeIf { on != null }
             way = new; at = 0f; fork = null; other = null; felt = 0; sure = on != null; lost = false
             return News.NEW_WAY
         }

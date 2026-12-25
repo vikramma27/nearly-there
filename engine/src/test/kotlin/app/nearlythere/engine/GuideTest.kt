@@ -242,7 +242,7 @@ class GuideTest {
     }
 
     @Test fun `the camera turns and closes in softly`() {
-        val s = flyover(); val w = way(s, s.spot(0, -1000), s.spot(799, 400)); val scene = Scene(w); val c = Camera(13.05); var last: Look? = null; var m = 0f
+        val s = flyover(); val w = way(s, s.spot(0, -1000), s.spot(799, 400)); val scene = Scene(w); val c = Camera(13.05); var last: Aim? = null; var m = 0f
         while (m < w.long - 5) { val l = c.behind(scene.route, m, 12f, w.signs.firstOrNull { it.at > m }, 1 / 30f); last?.let { assertTrue(abs(turn(it.bearing, l.bearing)) < 9); assertTrue(abs(it.zoom - l.zoom) < .05f) }; assertTrue(l.zoom in 16f..18.5f); last = l; m += .4f }
         val whole = c.whole(scene.route, 0f, 360f, 500f); assertEquals(0f, whole.tilt, 0f); assertTrue(whole.zoom < 15)
         assertEquals(whole, Camera.between(whole, last!!, 0f)); assertEquals(last!!.zoom, Camera.between(whole, last!!, 1f).zoom, .001f); assertEquals(100f, c.metres(c.zoom(100f)), .1f)
