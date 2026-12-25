@@ -2,14 +2,14 @@
 
 Update this file whenever something changes. A box is ticked only when its test has passed, with a link to the run.
 
-**Now:** version 1.0.0 is published (25 December 2026): [download](https://github.com/vikramma27/nearly-there-app/releases/latest), [page](https://vikramma27.github.io/nearly-there-app/). Version 1.1 with the app's own 3D directions and the Galaxy Watch app is being tested on the branch `guide`.
+**Now:** version 1.0.0 is published (25 December 2026): [download](https://github.com/vikramma27/nearly-there-app/releases/latest), [page](https://vikramma27.github.io/nearly-there-app/). Version 1.1 with the app's own 3D directions and the Galaxy Watch app is in its last tests on `main`; a [test version](https://github.com/vikramma27/nearly-there-app/releases/tag/v1.1.0-test1) can be tried.
 **Next:** make every test of 1.1 pass, look at the pictures, publish it.
 
 **Runs behind the ticks for 1.0:** [phones](https://github.com/vikramma27/nearly-there/actions/runs/51799675976) (13 jobs on commit 7504695, the published file comes from this run), [engine](https://github.com/vikramma27/nearly-there/actions/runs/51795038311), [database rules](https://github.com/vikramma27/nearly-there/actions/workflows/rules.yml).
 In the tables: *phones* = tried on GitHub's Android phones, *engine* and *rules* = automatic tests of these parts, *owner* = needs a real phone.
 
 Firebase project: `nearly-there-app`, Realtime Database in Singapore, guest and Google sign-in on, guests deleted after 30 days, no analytics.
-**Last updated:** 25 December 2026
+**Last updated:** 26 December 2026
 
 ## Gates (from the PRD)
 
@@ -28,7 +28,7 @@ Firebase project: `nearly-there-app`, Realtime Database in Singapore, guest and 
 - [x] 3 Sign-in, meetup, database rules
 - [x] 4 Suggestions, likes, search
 - [x] 5 Live trip and alerts
-- [x] 6 Landing page and invite page
+- [x] 6 Landing page and invite page (the page was made anew for 1.1 as a flight over the real Chennai in 3D: tried in a browser at five screen sizes, in both languages and without animations)
 - [ ] 7 Two real phones (deferred by the owner; tried on two of GitHub's phones instead)
 - [ ] 8 Release and handover (1.0.0 is released; handover comes after 1.1)
 
@@ -121,6 +121,7 @@ New edge cases found while building go below, from E28.
 | E33 | A network that does not reach every server of GitHub (seen on the owner's own connection) | yes | no |
 | E34 | The connection to the database gets stuck while an invite is made | yes | no |
 | E35 | "Is offline" was said in the moment a friend set off (also in 1.0) | yes | no |
+| E36 | A phone that needs seconds to draw the 3D map (opening the directions, coming back to them): the app draws the way itself until the map shows it | yes | no |
 
 ## Acceptance
 

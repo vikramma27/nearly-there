@@ -9,7 +9,7 @@ google-services.json
 .claude/
 
 # The public site has its own repo
-site/
+/site/
 
 .gradle/
 build/

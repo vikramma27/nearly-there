@@ -233,19 +233,20 @@ def until(m):
 
 
 until(max(20, fork[0] - 330))
-print("    before the flyover:", p.texts()[:12], flush=True)
+before_fork = p.texts()  # read before the film starts: filming makes a test phone so slow that the fork is behind it when it answers
+p.picture("p2-before")
+print("    before the flyover:", before_fork[:12], flush=True)
 
 
 def phone_says():
-    p.picture("p2-before")
-    assert p.has(said), p.texts()
+    assert said in before_fork, before_fork
 
 
+check(f"before the fork the phone says: {said}", phone_says)
 with Snaps(w, "w6-fork"):
     with Take(p, "p2-fork", 40, tiles="10x8"):
         time.sleep(4)
         check(f"before the fork the watch says: {said}", lambda: watch_sees(said, 10))
-        check(f"before the fork the phone says: {said}", phone_says)
         until(fork[0] + 160)
 
 
@@ -260,16 +261,24 @@ check("the wrist feels it", lambda: wait("the buzz of the flyover", lambda: any(
 
 
 def whole():
+    shown = lambda how: sum(l.startswith("the map shows the way " + how) for l in p.logs())
+    n = shown("from above")
     p.tap("See the whole way", scroll=False)
-    time.sleep(6)
+    time.sleep(3)
+    p.picture("p3-at-once")
+    wait("the whole way on the map", lambda: shown("from above") > n, 40)
     p.picture("p3-whole")
     p.tap("Back behind me", scroll=False)
     p.sh("input keyevent 4")
     p.see("Back to the directions")
     p.picture("p3-meetup")
+    n = shown("from behind")
     p.tap("Back to the directions")
-    time.sleep(4)
+    time.sleep(1)
+    p.picture("p4-at-once")
+    wait("the way on the map again", lambda: shown("from behind") > n, 40)
     p.picture("p4-later")
+    print("    ", [l for l in p.logs() if l.startswith("the map shows the way")], flush=True)
 
 
 check("the whole way, and the meetup while the directions go on", whole)

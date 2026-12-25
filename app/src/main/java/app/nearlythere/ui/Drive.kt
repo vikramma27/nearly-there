@@ -170,7 +170,7 @@ private fun Times(x: Guide.State.On, friend: Triple<String, Eta?, Mode>?) {
 
 // --- the city ---
 
-private class Seen { var map: MapLibreMap? = null; var at = 0f; var scene: Picture? = null; var aim: Aim? = null; var turned = 1f; var whole = true; var began = 0L; var asked = 0L; var put = false; var idle = false; var shown: CameraPosition? = null }
+private class Seen { var map: MapLibreMap? = null; var at = 0f; var scene: Picture? = null; var aim: Aim? = null; var turned = 1f; var whole = true; var began = 0L; var asked = 0L; var put = false; var idle = false; var shown: CameraPosition? = null; var looked = 0L; var drawn = false; var still = true; var ghost = 0f }
 
 @Composable
 private fun City3D(on: Guide.State.On?, first: Spot?, whole: Boolean, head: Int, foot: Int, modifier: Modifier) {
@@ -226,12 +226,11 @@ private fun City3D(on: Guide.State.On?, first: Spot?, whole: Boolean, head: Int,
 
     // The camera and the person move with every picture of the screen, not only once a second with the satellites.
     val now by rememberUpdatedState(on); val all by rememberUpdatedState(whole); val top by rememberUpdatedState(head); val low by rememberUpdatedState(foot)
-    val me = remember { mutableStateOf<Me3D?>(null) }
-    LaunchedEffect(ready) {
-        if (!ready) return@LaunchedEffect
-        var camera: Camera? = null; var last = 0L; var opening = true
+    val me = remember { mutableStateOf<Me3D?>(null) }; val sketch = remember { mutableStateOf<Sketch?>(null) }
+    LaunchedEffect(Unit) {
+        var camera: Camera? = null; var last = 0L; var opening = true; var start = 0L
         while (true) withFrameNanos { t ->
-            val m = seen.map ?: return@withFrameNanos; val g = now ?: return@withFrameNanos; val r = g.scene.route
+            val m = seen.map?.takeIf { ready }; val g = now ?: return@withFrameNanos; val r = g.scene.route
             val dt = if (last == 0L) .016f else ((t - last) / 1e9f).coerceAtMost(.25f); last = t
             val cam = camera ?: Camera(g.scene.way.place.lat).also { camera = it }
             if (seen.scene !== g.scene) { seen.scene = g.scene; seen.at = g.now.at }
@@ -244,10 +243,11 @@ private fun City3D(on: Guide.State.On?, first: Spot?, whole: Boolean, head: Int,
             fun above() = cam.whole(r, seen.at, w * .74f, (h - top / d - low / d) * .74f)
             // It opens with the whole way from above, as soon as the city is drawn, but nobody waits long for that. Then the camera comes down behind the person.
             // Whoever comes back in the middle of the drive sees the road at once.
-            if (seen.asked == 0L) { seen.asked = t; opening = moving && g.now.at < 40 }
-            if (seen.began == 0L && (seen.idle || t - seen.asked > 2_200_000_000L)) seen.began = t
+            if (start == 0L) { start = t; seen.looked = t; seen.ghost = .001f; opening = moving && g.now.at < 40; if (!opening) seen.whole = all }
+            if (seen.asked == 0L && m != null) seen.asked = t
+            if (seen.began == 0L && (seen.idle || seen.asked != 0L && t - seen.asked > 2_200_000_000L || t - start > 6_000_000_000L)) seen.began = t
             val wantWhole = all || opening && (seen.began == 0L || t - seen.began < 1_300_000_000L); if (!wantWhole) opening = false
-            if (wantWhole != seen.whole) { seen.whole = wantWhole; seen.turned = 1 - seen.turned }
+            if (wantWhole != seen.whole) { seen.whole = wantWhole; seen.turned = 1 - seen.turned; seen.drawn = false; seen.looked = t }
             seen.turned = if (!moving) 1f else (seen.turned + dt / if (wantWhole) 1.6f else 2.8f).coerceAtMost(1f)
             val a = if (seen.aim == null && wantWhole) above() else if (seen.turned >= 1f) (if (wantWhole) above() else behind) else if (wantWhole) Camera.between(behind, above(), seen.turned) else Camera.between(above(), behind, seen.turned)
             seen.aim = a
@@ -257,17 +257,52 @@ private fun City3D(on: Guide.State.On?, first: Spot?, whole: Boolean, head: Int,
             val shot = (CameraPosition.Builder().target(LatLng(s.lat, s.lon)).zoom(a.zoom.toDouble()).tilt(a.tilt.toDouble()).bearing(a.bearing.toDouble())
                 .padding(doubleArrayOf(0.0, if (2 * y > h) ((2 * y - h) * d).toDouble() else 0.0, 0.0, if (2 * y < h) ((h - 2 * y) * d).toDouble() else 0.0)).build())
             // While nothing moves, at a red light for example, nothing is drawn anew. That spares the battery.
-            if (shot != seen.shown) { seen.shown = shot; m.moveCamera(CameraUpdateFactory.newCameraPosition(shot)) }
+            if (m != null && shot != seen.shown) { seen.shown = shot; m.moveCamera(CameraUpdateFactory.newCameraPosition(shot)) }
             val p = r.at(seen.at); val mpp = cam.metres(a.zoom); val tilt = Math.toRadians(a.tilt.toDouble()); val spin = Math.toRadians(a.bearing.toDouble())
             // The place of the person on the screen, worked out with the same camera that the map uses: 1.5 screen heights away from the middle.
-            val ex = (p.x - a.x) / mpp; val ey = (p.y - a.y) / mpp; val ax = ex * cos(spin) - ey * sin(spin); val ay = ex * sin(spin) + ey * cos(spin); val far = 1.5 * h; val up = p.z.coerceAtLeast(0f) / mpp
-            val depth = far + ay * sin(tilt) - up * cos(tilt); val f = far / depth.coerceAtLeast(far * .2)
-            me.value = Me3D(Offset(((w / 2 + ax * f) * d).toFloat(), ((y - (ay * cos(tilt) + up * sin(tilt)) * f) * d).toFloat()), turn(a.bearing, p.heading), a.tilt, t)
+            val far = 1.5 * h
+            fun depth(px: Float, py: Float, pz: Float): Double { val ay = (px - a.x) / mpp * sin(spin) + (py - a.y) / mpp * cos(spin); return far + ay * sin(tilt) - pz.coerceAtLeast(0f) / mpp * cos(tilt) }
+            fun seenAt(px: Float, py: Float, pz: Float): Offset {
+                val ex = (px - a.x) / mpp; val ey = (py - a.y) / mpp; val ax = ex * cos(spin) - ey * sin(spin); val ay = ex * sin(spin) + ey * cos(spin); val f = far / depth(px, py, pz).coerceAtLeast(far * .2)
+                return Offset(((w / 2 + ax * f) * d).toFloat(), ((y - (ay * cos(tilt) + pz.coerceAtLeast(0f) / mpp * sin(tilt)) * f) * d).toFloat())
+            }
+            val here = seenAt(p.x, p.y, p.z)
+            me.value = Me3D(here, turn(a.bearing, p.heading), a.tilt, t)
+            // Until the map has drawn the way, the app draws it itself with the same camera. Nobody on a two-wheeler ever looks at an empty night.
+            // During a flight of the camera a piece of the way near the person is enough; once it holds still, all of it has to be there.
+            val still = seen.turned >= 1f; if (still != seen.still) { seen.still = still; seen.drawn = false; seen.looked = t }
+            if (!seen.drawn && t - seen.looked > 300_000_000L) {
+                seen.looked = t; val q = 26 * d
+                fun has(o: Offset, vararg layer: String) = m != null && m.queryRenderedFeatures(android.graphics.RectF(o.x - q, o.y - q, o.x + q, o.y + q), *layer).isNotEmpty()
+                fun there(at: Float, vararg layer: String): Boolean { val z = r.at(at); return has(seenAt(z.x, z.y, z.z), *layer) }
+                seen.drawn = seen.put && when {
+                    !still -> has(here, "far", "way", "way-below", "glow")
+                    wantWhole && a.zoom < 15.2f -> has(here, "far") && there((seen.at + r.long) / 2, "far") && there(r.long, "far")
+                    else -> has(here, "way", "way-below", "glow")
+                }
+                if (seen.drawn) android.util.Log.i("NearlyThere", "the map shows the way ${if (!still) "in flight" else if (wantWhole) "from above" else "from behind"}, ${(t - start) / 1_000_000} ms after the start")
+                else if (seen.ghost == 0f) seen.ghost = .001f
+            }
+            if (seen.ghost > 0f) seen.ghost = (seen.ghost + (if (seen.drawn) -dt else dt) / .3f).coerceIn(0f, 1f)
+            sketch.value = if (seen.ghost <= 0f) null else {
+                // At the start the way grows from the person to the place.
+                val end = if (wantWhole) r.long else minOf(r.long, seen.at + 1100); val grown = if (opening) seen.at + (end - seen.at) * Picture.smooth((t - start) / 1.3e9f) else end
+                val step = ((end - seen.at) / 220).coerceAtLeast(5f); val o = ArrayList<Float>(700); var q = (seen.at - 25).coerceAtLeast(0f)
+                while (true) { val z = r.at(q); val e = depth(z.x, z.y, z.z); if (e > far * .3) { val s2 = seenAt(z.x, z.y, z.z); o += s2.x; o += s2.y; o += (maxOf(7f / mpp * (far / e).toFloat(), 5f) * d) }; if (q >= grown) break; q = minOf(q + step, grown) }
+                Sketch(o.toFloatArray(), seen.ghost)
+            }
         }
     }
     // Until the first picture of the city is there, the night is seen, not an empty sheet.
     val lit by animateFloatAsState(if (ready) 1f else 0f, tween(500), label = "lit")
-    Box(modifier) { AndroidView({ view }, Modifier.fillMaxSize().graphicsLayer { alpha = lit }); Canvas(Modifier.fillMaxSize()) { me.value?.let { person(it) } } }
+    Box(modifier) { AndroidView({ view }, Modifier.fillMaxSize().graphicsLayer { alpha = lit }); Canvas(Modifier.fillMaxSize()) { sketch.value?.let { way(it) }; me.value?.let { person(it) } } }
+}
+
+/** The way as the app draws it itself: x, y and width of every point on the screen. */
+private class Sketch(val p: FloatArray, val light: Float)
+
+private fun DrawScope.way(s: Sketch) {
+    for ((wider, light) in listOf(2.6f to .16f, 1f to 1f)) for (i in 3 until s.p.size step 3) drawLine(Ink.yellow, Offset(s.p[i - 3], s.p[i - 2]), Offset(s.p[i], s.p[i + 1]), s.p[i + 2] * wider, if (wider > 1f) StrokeCap.Butt else StrokeCap.Round, alpha = light * s.light)
 }
 
 private class Me3D(val at: Offset, val turn: Float, val tilt: Float, val time: Long)

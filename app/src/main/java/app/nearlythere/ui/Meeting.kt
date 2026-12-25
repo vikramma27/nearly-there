@@ -274,10 +274,12 @@ private fun Places(nt: NearlyThere, o: Session.State.Open, title: String, previe
             s == null -> { Gap(24); CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally)); Gap(12); Text(stringResource(R.string.measuring), Modifier.align(Alignment.CenterHorizontally), style = type.bodyLarge) }
             s.list.isEmpty() -> { Note(stringResource(R.string.none_found)); if (wanted.isNotEmpty()) Quiet(stringResource(R.string.all_kinds)) { wanted = emptyList() }; Gap(8); Quiet(stringResource(R.string.search_place), pic = R.drawable.i_search) { searching = true } }
             else -> {
+                // How new the places are stands above them, not at the end of the list where nobody looks.
+                Fresh(nt); Gap(4)
                 if (s.widened) Note(stringResource(R.string.widened))
                 val shown = theirs.map { it.id } + if (o.m.choice(me) is Choice.Different) mineLiked else emptySet()
                 s.list.filter { it.venue.id !in shown }.forEachIndexed { i, x -> key(x.venue.id) { Rise(i) { card(x) } } }
-                Gap(); Fresh(nt); Gap(8); Small(stringResource(R.string.times_how))
+                Gap(); Small(stringResource(R.string.times_how))
             }
         }
         Gap(); Leave(nt, o.host)
