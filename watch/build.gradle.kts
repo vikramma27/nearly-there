@@ -15,8 +15,8 @@ android {
         // Wear OS 3, which is every Galaxy Watch since the Watch 4.
         minSdk = 30
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.1.1"
     }
     androidResources { localeFilters += listOf("en", "ta") }
     signingConfigs {

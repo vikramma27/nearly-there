@@ -154,7 +154,7 @@ class Session(private val app: NearlyThere) {
                     val read = Meetup.read(m, v)
                     if (read == null) over(How.GONE) else {
                         prefs.edit { putString("kept", JSONObject(v as Map<*, *>).toString()); putString("uid", uid) }
-                        _state.value = State.Open(read, uid)
+                        _state.value = State.Open(known(read, uid), uid)
                         changed(read, uid)
                     }
                 }
@@ -200,8 +200,8 @@ class Session(private val app: NearlyThere) {
     }
 
     /** Called whenever the meetup in the database has changed. */
-    private fun changed(m: Meetup, uid: String) {
-        val o = State.Open(m, uid)
+    private fun changed(read: Meetup, uid: String) {
+        val m = known(read, uid); val o = State.Open(m, uid)
         m.closed?.let { c ->
             if (c.by == uid && _state.value !is State.Open) return
             val how = when {
@@ -230,6 +230,10 @@ class Session(private val app: NearlyThere) {
         look()
     }
     private var last: Meetup? = null
+
+    /** The meetup in which this phone has said "I'm here". An older state that was still on its way must neither show nor write anything else. */
+    private var there: String? = null
+    private fun known(m: Meetup, uid: String) = if (there == m.id && m.people[uid]?.device == me.device) m.arrived(uid, cloud.clock.now()) else m
 
     private fun map(p: Meetup.Place) = mapOf("n" to p.name.take(120), "lat" to p.spot.lat, "lon" to p.spot.lon)
     private fun settle(m: String, p: Meetup.Place) = cloud.send("meetups/$m/venue" to map(p) + ("id" to p.id))
@@ -265,12 +269,12 @@ class Session(private val app: NearlyThere) {
     /** Also takes back the like, else the same place would be settled again at once. */
     suspend fun reopen() { val o = open ?: return; val v = o.m.venue ?: return; change("venue" to null, "likes/${o.me}/${v.id}" to null) }
     suspend fun extend() { try { change("extended" to true) } catch (e: Denied) { /* the friend did it already */ } }
-    suspend fun useThisPhone() { val o = open ?: return; val p = o.mine ?: return; change("people/${o.me}" to person(p.mode, p.start?.let { Start(it, p.rough) }) + if (p.trip == Trip.ARRIVED) mapOf("trip" to "ARRIVED", "arrivedAt" to p.arrivedAt) else if (p.trip != null) mapOf("trip" to "STOPPED") else emptyMap()) }
+    suspend fun useThisPhone() { val o = open ?: return; val p = o.mine ?: return; there = null; change("people/${o.me}" to person(p.mode, p.start?.let { Start(it, p.rough) }) + if (p.trip == Trip.ARRIVED) mapOf("trip" to "ARRIVED", "arrivedAt" to p.arrivedAt) else if (p.trip != null) mapOf("trip" to "STOPPED") else emptyMap()) }
 
     /** Only called from a tap on a visible button. The position goes nowhere before this. */
     suspend fun share() = firm {
         val o = open ?: return@firm
-        _sharing.value = true
+        there = null; _sharing.value = true
         try { change("people/${o.me}/trip" to Trip.SHARING.name); arm(); TripService.start(app) } catch (e: Exception) { _sharing.value = false; throw e }
     }
 
@@ -284,8 +288,9 @@ class Session(private val app: NearlyThere) {
 
     fun arrived() {
         val o = open ?: return
+        there = o.m.id; _state.value = o.copy(m = known(o.m, o.me))
         _sharing.value = false; mine.value = Mine(null, null, false, false)
-        cloud.send("live/${o.m.id}/${o.me}" to null, "meetups/${o.m.id}/people/${o.me}/trip" to Trip.ARRIVED.name, "meetups/${o.m.id}/people/${o.me}/arrivedAt" to ServerValue.TIMESTAMP)
+        cloud.send("live/${o.m.id}/${o.me}" to null, "meetups/${o.m.id}/people/${o.me}/trip" to Trip.ARRIVED.name, "meetups/${o.m.id}/people/${o.me}/arrivedAt" to ServerValue.TIMESTAMP) { if (!it) there = null }
     }
 
     /** From the trip service. Nothing is written without a line, so after a gap only the newest position goes out. */

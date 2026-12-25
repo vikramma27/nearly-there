@@ -4,9 +4,10 @@ import java.io.InputStream
 import java.util.zip.GZIPInputStream
 import kotlin.math.cos
 
-/** How long a trip takes. [rough] is true when no road was found and the time comes from distance alone. */
-data class Eta(val seconds: Int, val rough: Boolean = false) {
+/** How long a trip takes. [rough] is true when no road was found and the time comes from distance alone. [here] is true for someone who has arrived. */
+data class Eta(val seconds: Int, val rough: Boolean = false, val here: Boolean = false) {
     val minutes: Int get() = maxOf(1, (seconds + 30) / 60)
+    companion object { val HERE = Eta(0, here = true) }
 }
 
 /**

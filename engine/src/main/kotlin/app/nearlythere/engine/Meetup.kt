@@ -20,6 +20,8 @@ data class Meetup(
     fun friendOf(uid: String) = if (uid == host) guest else host
     fun liked(uid: String?) = likes[uid].orEmpty().map { it.id }.toSet()
     fun choice(me: String) = Choice.of(liked(me), liked(friendOf(me)))
+    /** The same meetup with [uid] at the place. A phone knows that before the database says it back. */
+    fun arrived(uid: String, now: Long): Meetup { val p = people[uid] ?: return this; return if (p.trip == Trip.ARRIVED) this else copy(people = people + (uid to p.copy(trip = Trip.ARRIVED, arrivedAt = p.arrivedAt ?: now))) }
     val firstArrival get() = people.values.mapNotNull { it.arrivedAt }.minOrNull()
     val bothArrived get() = guest != null && listOf(host, guest).all { people[it]?.trip == Trip.ARRIVED }
     /** The place can be changed as long as nobody has set off. */

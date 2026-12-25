@@ -163,11 +163,11 @@ private fun Road(c: Context, g: Glance, turn: Glance.Turn?, at: Long, asleep: Bo
         Say(t.words, style(15, 21), Modifier.fillMaxWidth(.84f))
         if (t.detail.isNotEmpty()) Say(t.detail, style(12, 18, 400, soft), Modifier.fillMaxWidth(.84f), 1)
     }
-    Row(Modifier.fillMaxSize().padding(bottom = 13.dp), Arrangement.Center, Alignment.Bottom) { Chip(c, g.mine, Ink.yellow); if (g.theirs != null) { Spacer(Modifier.width(12.dp)); Chip(c, g.theirs, Ink.red) } }
+    Row(Modifier.fillMaxSize().padding(bottom = 13.dp), Arrangement.Center, Alignment.Bottom) { Chip(c, g.mine, Ink.yellow); if (g.theirs != null) { Spacer(Modifier.width(12.dp)); Chip(c, g.theirs, Ink.red, g.how == Glance.How.ARRIVED) } }
 }
 
 @Composable
-private fun Chip(c: Context, e: Eta?, ink: Color) = Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(9.dp).clip(RoundedCornerShape(5.dp)).background(ink)); Spacer(Modifier.width(5.dp)); Say(if (e == null) "–" else "${e.minutes} ${c.getString(R.string.min)}", style(13, 19), lines = 1) }
+private fun Chip(c: Context, e: Eta?, ink: Color, here: Boolean = false) = Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(9.dp).clip(RoundedCornerShape(5.dp)).background(ink)); Spacer(Modifier.width(5.dp)); Say(if (here) "✓" else if (e == null) "–" else "${e.minutes} ${c.getString(R.string.min)}", style(13, 19), lines = 1) }
 
 /** Without directions: two lights that run towards each other around the edge of the watch. */
 @Composable

@@ -21,6 +21,7 @@
     <string name="your_friend">Your friend</string>
     <string name="open_settings">Open settings</string>
     <string name="no_go_back">Go back</string>
+    <string name="here">Here</string>
     <string name="minutes">%1$d min</string>
     <string name="hours">%1$d h</string>
     <string name="hours_minutes">%1$d h %2$d min</string>

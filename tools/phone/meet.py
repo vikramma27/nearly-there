@@ -177,6 +177,8 @@ def host():
     _, took = wait("arrived", lambda: f.meetup()["people"][me].get("trip") == "ARRIVED", 75)
     wait("my position removed", lambda: not f.live(me))
     p.see("You're here")
+    p.see("You: Here")
+    assert not p.has("Share again")
     p.picture("8-arrived")
     ok(f"arrival noticed after {took:.0f} s at the place")
     f.arrive()

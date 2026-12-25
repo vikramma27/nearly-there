@@ -90,6 +90,8 @@ try:
     a.tap("I'm here")
     b.see("Meena has arrived", 30)
     a.see("You're here")
+    a.see("You: Here")
+    b.see("Meena: Here")
     b.tap("I'm here")
     both(lambda p: p.see("You both made it", 30))
     both(lambda p: p.picture("4-both"))

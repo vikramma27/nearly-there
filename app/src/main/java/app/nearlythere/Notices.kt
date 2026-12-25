@@ -62,6 +62,7 @@ class Notices(private val c: Context) {
         const val TRIP = "trip"; const val NEWS = "news"; const val GUIDE = "guide"
 
         fun say(c: Context, e: Eta): String {
+            if (e.here) return c.getString(R.string.here)
             val m = e.minutes
             val t = if (m < 60) c.getString(R.string.minutes, m) else if (m % 60 == 0) c.getString(R.string.hours, m / 60) else c.getString(R.string.hours_minutes, m / 60, m % 60)
             return if (e.rough) c.getString(R.string.about, t) else t

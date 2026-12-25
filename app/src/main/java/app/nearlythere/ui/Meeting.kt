@@ -463,8 +463,8 @@ private fun Trip(nt: NearlyThere, o: Session.State.Open, title: String, back: ()
     val presence = nt.session.presence(o, now)
     val times = startTimes(nt, o)
     val whole = maxOf(times.first?.seconds ?: 0, me.eta?.seconds ?: 0) to maxOf(times.second?.seconds ?: 0, live?.eta ?: 0)
-    val myEta = if (here) Eta(0) else me.eta
-    val friendEta = if (f?.trip == app.nearlythere.engine.Trip.ARRIVED) Eta(0) else live?.eta?.let { Eta(it, f?.rough == true || live?.weak == true) }
+    val myEta = if (here) Eta.HERE else me.eta
+    val friendEta = if (f?.trip == app.nearlythere.engine.Trip.ARRIVED) Eta.HERE else live?.eta?.let { Eta(it, f?.rough == true || live?.weak == true) }
     val pins = buildList {
         add(Pin(place.spot, Pin.Kind.PLACE))
         live?.spot?.let { add(Pin(it, Pin.Kind.FRIEND, firstLetter(name), presence != Presence.LIVE)) }

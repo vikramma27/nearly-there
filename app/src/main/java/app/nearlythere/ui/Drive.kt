@@ -354,6 +354,6 @@ private object Geo {
 fun Drive(nt: NearlyThere) {
     val c = LocalContext.current; val state by nt.session.state.collectAsState(); val live by nt.session.friend.collectAsState(); val sharing by nt.session.sharing.collectAsState()
     val f = (state as? Session.State.Open)?.friend
-    val eta = if (f?.trip == app.nearlythere.engine.Trip.ARRIVED) Eta(0) else live?.eta?.let { Eta(it, f?.rough == true || live?.weak == true) }
+    val eta = if (f?.trip == app.nearlythere.engine.Trip.ARRIVED) Eta.HERE else live?.eta?.let { Eta(it, f?.rough == true || live?.weak == true) }
     DriveScreen(nt, f?.let { Triple(it.name, eta, it.mode) }, sharing, { nt.guide.place?.let { openMaps(c, it, nt.guide.mode) } }) { nt.guide.open.value = false }
 }

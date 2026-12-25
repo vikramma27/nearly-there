@@ -20,6 +20,7 @@
     <string name="your_friend">உங்கள் நண்பர்</string>
     <string name="open_settings">அமைப்புகளைத் திற</string>
     <string name="no_go_back">திரும்பிச் செல்</string>
+    <string name="here">வந்தாச்சு</string>
     <string name="minutes">%1$d நிமி</string>
     <string name="hours">%1$d மணி</string>
     <string name="hours_minutes">%1$d மணி %2$d நிமி</string>
