@@ -125,7 +125,7 @@ class GuideService : Service() {
                         val way = net?.let { withContext(Dispatchers.Default) { it.way(f.spot) } }
                         if (net == null || way == null) { g.set(Guide.State.None(place)); stopSelf(); return@launch }
                         Log.i("NearlyThere", "directions: ${way.long.toInt()} m, ${way.signs.size} signs, first way after ${(System.nanoTime() - t) / 1_000_000} ms")
-                        goal = net; drive = Drive(net, way).also { withContext(Dispatchers.Default) { scene = Picture(way) }; show(it, SystemClock.elapsedRealtime(), false) }
+                        goal = net; drive = Drive(net, way).also { withContext(Dispatchers.Default) { scene = Picture(way) }; show(it, SystemClock.elapsedRealtime(), false) }; trace(way)
                         if (g.spoken.value) v.say(Words.start(words, way, place.name))
                     }
                     return@collect
@@ -135,7 +135,7 @@ class GuideService : Service() {
                 weakSince = 0L
                 val t = System.nanoTime(); val news = withContext(Dispatchers.Default) { d.take(f) }; val now = d.now()
                 show(d, f.at, false, news == Drive.News.ARRIVED)
-                if (news == Drive.News.NEW_WAY) Log.i("NearlyThere", "directions: new way after ${(System.nanoTime() - t) / 1_000_000} ms, ${d.way.long.toInt()} m")
+                if (news == Drive.News.NEW_WAY) { Log.i("NearlyThere", "directions: new way after ${(System.nanoTime() - t) / 1_000_000} ms, ${d.way.long.toInt()} m"); trace(d.way) }
                 when (news) {
                     Drive.News.ARRIVED -> { Log.i("NearlyThere", "directions: arrived"); nt.wrist.buzz(Buzz.ARRIVED); if (g.spoken.value) v.say(Words.arrived(words, d.way.signs.last(), place.name)); delay(6_000); g.stop(); stopSelf() }
                     else -> {
@@ -151,6 +151,14 @@ class GuideService : Service() {
                 }
             }
         } catch (e: SecurityException) { g.set(Guide.State.None(place)); stopSelf() }
+    }
+
+    /** Only in the test version: the test drives along the way that the app has found. A published app never writes a place into its log. */
+    private fun trace(w: Way) {
+        if (!BuildConfig.TRIAL) return
+        val all = (0..(w.long / 15).toInt()).map { w.track.at(it * 15f).let { p -> w.net.plane.spot(p.x, p.y) } }.chunked(50); val name = System.nanoTime() / 1_000_000
+        all.forEachIndexed { i, l -> Log.i("NearlyThere", "route $name $i/${all.size} " + l.joinToString(" ") { String.format(Locale.US, "%.6f,%.6f", it.lat, it.lon) }) }
+        w.signs.forEach { Log.i("NearlyThere", "sign $name ${it.at.toInt()} ${it.kind} ${it.side} ${it.flyover}") }
     }
 
     /** The air pressure sensor, for phones that have one. */

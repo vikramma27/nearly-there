@@ -31,7 +31,8 @@ class RealGuideTest {
             for (r in list) {
                 val spot = Spot(r[1].toDouble(), r[2].toDouble()); val back = r[3].toFloat(); val x = net.plane.x(spot); val y = net.plane.y(spot)
                 class Choice(val turn: Float, val up: Boolean, val down: Boolean)
-                val choices = r.drop(4).map { c -> val (turn, what) = c.split(':'); fun long(k: Char, least: Int) = Regex("$k(\\d+)\\+(\\d+)").find(what)?.let { it.groupValues[1].toInt() < 280 && it.groupValues[2].toInt() >= least } == true; Choice(turn.toFloat(), long('u', 90), long('d', 40)) }
+                val choices = r.drop(4).map { c -> val (turn, what) = c.split(':'); fun long(k: Char, least: Int) = Regex("$k(\\d+)\\+(\\d+)").find(what)?.let { it.groupValues[1].toInt() < 280 && it.groupValues[2].toInt() >= least } == true
+                Choice(turn.toFloat(), long('u', 90), long('d', 40)) }
                 // Clear cases only: one goes up and another does not, and neither lies on the border of what counts.
                 if (choices.size != 2 || r.drop(4).any { c -> Regex("[ud](\\d+)\\+(\\d+)").findAll(c).any { it.groupValues[1].toInt() in 280..450 || it.groupValues[2].toInt() in 20..90 } }) continue
                 val (a, b) = choices; if (a.up == b.up && a.down == b.down || abs(a.turn - b.turn) > 35) continue

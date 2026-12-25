@@ -223,7 +223,7 @@
     <string name="p2h">Where it is, and for how long</string>
     <string name="p2">It is kept in Google Firebase, in a database in Singapore. Only your newest position is stored, never your route. It is deleted when you stop, arrive, or lose the connection. Your starting point and likes are deleted when the meetup ends, or when this phone is next online with the app open. After 4 hours nobody can read a meetup any more. Past meetups and favourites are only on this phone.</string>
     <string name="p3h">Who sees it</string>
-    <string name="p3">Only the one friend in your meetup. There are no advertisements and no tracking of how you use the app, and nothing is sold. Map pictures come from OpenFreeMap, which sees your internet address and which part of the map you look at.</string>
+    <string name="p3">Only the one friend in your meetup. There are no advertisements and no tracking of how you use the app, and nothing is sold. Map pictures come from OpenFreeMap, which sees your internet address and which part of the map you look at. Directions are worked out on your phone, and no position leaves it for them. If you use the watch app, your phone sends names, travel times and the shape of the next few hundred metres to your own watch. No position goes there, and the watch keeps none of it.</string>
     <string name="p4h">What you decide</string>
     <string name="p4">Sharing starts only when you tap Share and start, separately for every meetup. You can stop at any time with one tap. In Settings you can delete your account and all your data. Guest accounts are deleted by themselves after 30 days.</string>
     <string name="p5h">Questions and complaints</string>

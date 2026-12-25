@@ -67,7 +67,8 @@ data class Glance(
 
     fun bytes(): ByteArray {
         val b = ByteArrayOutputStream(); val o = DataOutputStream(b)
-        fun text(s: String) = o.writeUTF(s.take(120)); fun eta(e: Eta?) { o.writeInt(e?.seconds ?: -1); o.writeBoolean(e?.rough == true) }
+        fun text(s: String) = o.writeUTF(s.take(120))
+        fun eta(e: Eta?) { o.writeInt(e?.seconds ?: -1); o.writeBoolean(e?.rough == true) }
         o.writeByte(VERSION); o.writeByte(phase.ordinal); text(tag); text(friend); text(place); o.writeBoolean(sharing); eta(mine); eta(theirs); o.writeByte(how.ordinal); text(line); o.writeBoolean(voice); o.writeBoolean(turn != null)
         turn?.let { t ->
             o.writeByte(t.kind.ordinal); o.writeByte(t.side.ordinal); o.writeByte(t.exit); o.writeInt(t.metres); text(t.words); text(t.detail); o.writeInt(t.left); o.writeFloat(t.speed); o.writeBoolean(t.lost); o.writeFloat(t.above)

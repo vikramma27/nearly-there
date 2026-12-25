@@ -16,7 +16,8 @@ class Phone:
         os.makedirs(pictures, exist_ok=True)
         self.sdk = int(self.sh("getprop ro.build.version.sdk"))
         self.size = tuple(map(int, re.findall(r"(\d+)x(\d+)", self.sh("wm size"))[-1]))
-        self.at = None
+        self.at = None  # a place, or a function that says where the phone is by now
+        self.speed = None  # metres a second
         self.alive = True
         threading.Thread(target=self._gps, daemon=True).start()
 
@@ -30,7 +31,8 @@ class Phone:
     def _gps(self):
         while self.alive:
             if self.at:
-                self.adb("emu", "geo", "fix", "%.6f" % self.at[1], "%.6f" % self.at[0])
+                lat, lon = self.at() if callable(self.at) else self.at
+                self.adb("emu", "geo", "fix", "%.6f" % lon, "%.6f" % lat, *(["10", "9", "%.1f" % (self.speed * 1.944)] if self.speed else []))
             time.sleep(1)
 
     def nodes(self):
@@ -186,3 +188,45 @@ class Phone:
                 return
             time.sleep(1)
         raise SystemExit(f"No notification {want!r}. There is: {self.notices()}")
+
+
+class Take:
+    """Films the screen while the lines inside run, and leaves a strip with two pictures for every second."""
+
+    def __init__(self, phone, name, seconds, size="540x1140", tiles="8x3"):
+        self.p, self.name, self.seconds, self.size, self.tiles = phone, name, seconds, size, tiles
+
+    def __enter__(self):
+        self.t = time.time()
+        self.film = subprocess.Popen([*self.p.a, "shell", f"screenrecord --size {self.size} --bit-rate 6000000 --time-limit {self.seconds} /sdcard/{self.name}.mp4"])
+        time.sleep(1)
+
+    def __exit__(self, *failed):
+        self.film.wait(self.seconds + 40)
+        f = f"{self.p.out}/{self.name}"
+        self.p.adb("pull", f"/sdcard/{self.name}.mp4", f + ".mp4")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f + ".mp4", "-vf", f"fps=2,scale=216:-1,tile={self.tiles}:padding=6", "-frames:v", "1", f + ".png"], check=True)
+        print(f"    filmed {self.name}, {time.time() - self.t:.0f} s", flush=True)
+
+
+class Snaps:
+    """The same for a watch, which cannot film itself: one picture after the other, as fast as it gives them."""
+
+    def __init__(self, phone, name, tiles="8x3"):
+        self.p, self.name, self.tiles, self.on = phone, name, tiles, True
+
+    def __enter__(self):
+        os.makedirs(f"{self.p.out}/{self.name}", exist_ok=True)
+        self.work = threading.Thread(target=self.go)
+        self.work.start()
+
+    def go(self):
+        n = 0
+        while self.on:
+            self.p.picture(f"{self.name}/{n:03d}")
+            n += 1
+
+    def __exit__(self, *failed):
+        self.on = False
+        self.work.join()
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f"{self.p.out}/{self.name}/%03d.png", "-vf", f"scale=230:-1,tile={self.tiles}:padding=6", "-frames:v", "1", f"{self.p.out}/{self.name}.png"], check=True)
