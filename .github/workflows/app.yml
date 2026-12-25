@@ -3,6 +3,8 @@ name: App
 
 on:
   push:
+    # The branch for the next version is started by hand, so that its pushes do not take the test phones away from a release.
+    branches-ignore: [guide]
     paths: ["app/**", "engine/src/main/**", "*.gradle.kts", "gradle.properties", "tools/phone/**", ".github/workflows/app.yml"]
   workflow_dispatch:
 

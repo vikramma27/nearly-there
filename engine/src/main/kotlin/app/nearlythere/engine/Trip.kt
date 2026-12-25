@@ -32,8 +32,8 @@ enum class Ending { NONE, WARN, EXPIRED, OTHER_NEVER_CAME;
     }
 }
 
-/** One reading of the phone's position. [at] is time since the phone started, which nobody can set wrong. */
-data class Fix(val spot: Spot, val accuracy: Float, val at: Long, val mock: Boolean = false)
+/** One reading of the phone's position. [at] is time since the phone started, which nobody can set wrong. [speed] in metres a second and [heading] in degrees, if the phone knows them. */
+data class Fix(val spot: Spot, val accuracy: Float, val at: Long, val mock: Boolean = false, val speed: Float? = null, val heading: Float? = null)
 
 /** Decides which readings to believe. The last good one stays when a bad one comes. */
 class Filter(private val approximate: Boolean = false) {

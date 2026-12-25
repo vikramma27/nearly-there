@@ -1,0 +1,84 @@
+package app.nearlythere.engine
+
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.BeforeClass
+import org.junit.Test
+import java.io.File
+import java.io.RandomAccessFile
+import kotlin.math.abs
+import kotlin.math.hypot
+
+/** Directions on the real roads that go into the app. */
+class RealGuideTest {
+    companion object {
+        private val asset = File("../app/src/main/assets/guide.ntr")
+        lateinit var file: NetFile
+        @BeforeClass @JvmStatic fun load() { assumeTrue("the road file is not there yet", asset.exists()); val f = RandomAccessFile(asset, "r"); file = NetFile { o, n -> ByteArray(n).also { f.seek(o.toLong()); f.readFully(it) } } }
+        val cities = mapOf("Chennai" to (Spot(12.80, 79.98) to Spot(13.25, 80.35)), "Coimbatore" to (Spot(10.90, 76.85) to Spot(11.12, 77.10)), "Madurai" to (Spot(9.83, 78.02) to Spot(10.02, 78.22)), "Tiruchirappalli" to (Spot(10.70, 78.60) to Spot(10.90, 78.80)), "Salem" to (Spot(11.57, 78.05) to Spot(11.75, 78.25)))
+        fun net(a: Spot, b: Spot): Net { val spots = ArrayList<Spot>(); var y = a.lat; while (y <= b.lat + .05) { var x = a.lon; while (x <= b.lon + .05) { spots += Spot(y, x); x += .05 }; y += .05 }; return file.around(spots, Spot((a.lat + b.lat) / 2, (a.lon + b.lon) / 2)) }
+        /** The roads around a line between two places. */
+        fun between(a: Spot, b: Spot): Net { val n = (metres(a, b) / 3000).toInt() + 1; return file.around((0..n).map { Spot(a.lat + (b.lat - a.lat) * it / n, a.lon + (b.lon - a.lon) * it / n) }, a) }
+    }
+
+    /** forks.tsv was made from the raw map by a program that shares nothing with the app. At every fork both ways are driven, and the sign must say the right thing. */
+    @Test fun `real flyover forks get the right sentence`() {
+        var all = 0; var right = 0; var opposite = 0; val wrong = ArrayList<String>()
+        val rows = File("src/test/resources/forks.tsv").readLines().filter { !it.startsWith("#") }.map { it.split('\t') }
+        for ((city, list) in rows.groupBy { it[0] }) {
+            val t = System.nanoTime(); val net = cities.getValue(city).let { net(it.first, it.second) }; println("NOTE $city: ${net.roads} roads opened in ${(System.nanoTime() - t) / 1_000_000} ms")
+            var good = 0; var asked = 0
+            for (r in list) {
+                val spot = Spot(r[1].toDouble(), r[2].toDouble()); val back = r[3].toFloat(); val x = net.plane.x(spot); val y = net.plane.y(spot)
+                class Choice(val turn: Float, val up: Boolean, val down: Boolean)
+                val choices = r.drop(4).map { c -> val (turn, what) = c.split(':'); fun long(k: Char, least: Int) = Regex("$k(\\d+)\\+(\\d+)").find(what)?.let { it.groupValues[1].toInt() < 280 && it.groupValues[2].toInt() >= least } == true; Choice(turn.toFloat(), long('u', 90), long('d', 40)) }
+                // Clear cases only: one goes up and another does not, and neither lies on the border of what counts.
+                if (choices.size != 2 || r.drop(4).any { c -> Regex("[ud](\\d+)\\+(\\d+)").findAll(c).any { it.groupValues[1].toInt() in 280..450 || it.groupValues[2].toInt() in 20..90 } }) continue
+                val (a, b) = choices; if (a.up == b.up && a.down == b.down || abs(a.turn - b.turn) > 35) continue
+                val into = net.hits(x, y, Mode.CAR, 6f).map { it.half }.flatMap { listOf(it, it xor 1) }.distinct().filter { h -> net.usable(h, Mode.CAR) && hypot(net.px[net.end(h)] - x, net.py[net.end(h)] - y) < 3 && abs(turn(net.arriving(h), back)) < 25 }.minByOrNull { abs(turn(net.arriving(it), back)) } ?: continue
+                for ((mine, other) in listOf(a to b, b to a)) {
+                    val k = net.leaving(net.end(into)).filter { it != into xor 1 && net.usable(it, Mode.CAR) }.minByOrNull { h -> val t = net.track(net.ahead(h, 80f, Mode.CAR)).at(60f); val s = net.track(listOf(into)).let { it.at(it.long) }; abs(turn(back + mine.turn, bearing(t.x - s.x, t.y - s.y))) } ?: continue
+                    val halves = listOf(into) + net.ahead(k, 460f, Mode.CAR); val w = Way(net, Mode.CAR, halves, 0f, net.length(halves.last()), spot)
+                    val sign = w.signs.firstOrNull { abs(it.at - net.length(into)) < 2 && it.kind != Sign.Kind.ARRIVE }
+                    val want = when { mine.up && !other.up -> Sign.Kind.UP; other.up && !mine.up -> Sign.Kind.BELOW; mine.down && !other.down -> Sign.Kind.DOWN; else -> Sign.Kind.OVER }
+                    asked++; if (sign?.kind == want) good++ else { wrong += "$city ${r[1]},${r[2]} from ${r[3]} ${r.drop(4)}: $want, but got ${sign?.kind}"; if (setOf(sign?.kind, want).let { it == setOf(Sign.Kind.UP, Sign.Kind.BELOW) || it == setOf(Sign.Kind.DOWN, Sign.Kind.OVER) }) opposite++ }
+                }
+            }
+            println("NOTE $city: $good of $asked right"); all += asked; right += good
+        }
+        println("NOTE all: $right of $all right, $opposite say the opposite"); wrong.take(40).forEach { println("NOTE $it") }
+        assertTrue("enough forks: $all", all > 250); assertEquals("never the opposite", 0, opposite); assertTrue("$right of $all", right >= all * .97)
+    }
+
+    private val central = Spot(13.0825, 80.2750); private val airport = Spot(12.9820, 80.1640); private val koyambedu = Spot(13.0690, 80.2050); private val guindy = Spot(13.0085, 80.2125); private val tambaram = Spot(12.9250, 80.1180)
+
+    @Test fun `ways through Chennai are quick to find, sensible and without gaps`() {
+        for ((a, b) in listOf(central to airport, airport to koyambedu, koyambedu to guindy, guindy to central, tambaram to central, Spot(11.0168, 76.9558) to Spot(11.0300, 77.0390), Spot(9.9195, 78.1105) to Spot(9.9252, 78.1198))) for (m in listOf(Mode.CAR, Mode.TWO_WHEELER, Mode.WALK)) {
+            val t0 = System.nanoTime(); val net = between(a, b); val t1 = System.nanoTime(); val goal = net.goal(b, m)!!; val t2 = System.nanoTime(); val w = goal.way(a)!!; val t3 = System.nanoTime()
+            println("NOTE $m ${(metres(a, b) / 1000).toInt()} km: open ${(t1 - t0) / 1_000_000} ms, goal ${(t2 - t1) / 1_000_000} ms, way ${(t3 - t2) / 1_000_000} ms, ${w.long.toInt()} m, ${(w.seconds / 60).toInt()} min, ${w.signs.size} signs, ${w.stretches.size} flyovers")
+            assertTrue("detour", w.long < 2.2 * metres(a, b) + 800); for (i in 1 until w.halves.size) { assertEquals(net.end(w.halves[i - 1]), net.start(w.halves[i])); assertTrue(net.allowed(w.halves[i - 1], w.halves[i], m)) }
+            if (m == Mode.CAR) w.signs.forEach { println("     ${it.at.toInt()} m ${it.kind} ${if (it.side == Side.NONE) "" else it.side} ${it.name.latin.ifEmpty { it.name.number }} ${it.flyover}") }
+            assertTrue("a sign every ${w.long / w.signs.size} m is too many", m != Mode.CAR || w.long / w.signs.size > 250)
+        }
+    }
+
+    /** The same drive with the errors that a phone in a city really has. The driver keeps to the way, so any "new way" is a false alarm. */
+    @Test fun `no false alarms on long drives with bad positions`() {
+        var alarms = 0; var kilometres = 0.0; var levels = 0; var known = 0
+        for ((n, trip) in listOf(central to airport, airport to koyambedu, koyambedu to tambaram, tambaram to central, guindy to koyambedu).withIndex()) for (error in listOf(5f, 10f, 15f)) {
+            val net = between(trip.first, trip.second); val goal = net.goal(trip.second, Mode.CAR)!!; val w = goal.way(trip.first)!!; val d = Drive(goal, w); val r = java.util.Random(n * 100L + error.toInt())
+            // Errors do not jump about, they wander.
+            var ex = 0.0; var ey = 0.0; var m = 0f; var time = 0L; val here = ArrayList<String>()
+            while (m < w.long - 30) {
+                val p = w.track.at(m); ex = ex * .93 + r.nextGaussian() * error * .26; ey = ey * .93 + r.nextGaussian() * error * .26; time += 1000
+                for (k in 1..4) d.air.take(1008f - p.z / 8.6f + r.nextGaussian().toFloat() * .03f, time - 1000 + k * 250L)
+                if (d.take(Fix(net.plane.spot(p.x + ex.toFloat(), p.y + ey.toFloat()), error, time, speed = 11f, heading = ((p.heading + r.nextGaussian() * 8 + 360) % 360).toFloat())) == Drive.News.NEW_WAY) { alarms++; here += "${m.toInt()} m, off ${hypot(ex, ey).toInt()} m at ${net.plane.spot(p.x, p.y)}"; if (d.way !== w) break }
+                d.now().on?.let { s -> levels++; if (s.level > 0 == p.z > 0 || abs(p.z) < 1) known++ }
+                m += 11f
+            }
+            kilometres += m / 1000; println("NOTE trip $n, error $error m: $here")
+        }
+        println("NOTE $alarms false alarms on ${kilometres.toInt()} km; level said $levels times, right $known times")
+        assertTrue("$alarms false alarms on ${kilometres.toInt()} km", alarms <= kilometres / 60); assertTrue("$known of $levels", known >= levels * .995)
+    }
+}

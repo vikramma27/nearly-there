@@ -1,4 +1,4 @@
-# Builds the venue file and the road file from OpenStreetMap. Run by hand, about once every three months.
+# Builds the venue file and the road files from OpenStreetMap. Run by hand, about once every three months.
 #   gh workflow run data.yml
 # The results are kept as artifacts. Look at the summary, then copy them into app/src/main/assets with a normal commit.
 name: Map data
@@ -41,7 +41,7 @@ jobs:
           osmium export border.pbf --geometry-types=polygon -f geojson -o border.geojson
           python tools/data/area.py border.geojson cut
           osmium extract -p cut/cut.geojson -s complete_ways south.pbf -o tn.pbf
-          osmium tags-filter tn.pbf w/highway -o cut/roads.pbf &
+          osmium tags-filter tn.pbf w/highway r/type=restriction -o cut/roads.pbf &
           osmium tags-filter tn.pbf nwr/amenity=cinema,theatre,restaurant,food_court,fast_food,cafe,marketplace nwr/shop nwr/tourism=hotel nwr/natural=beach nwr/leisure=park,garden n/entrance -o cut/venues.pbf &
           wait
           ls -l cut
@@ -81,3 +81,22 @@ jobs:
           mkdir out && python tools/data/roads.py cut/roads.pbf out ${{ matrix.level }} | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with: { name: "roads-${{ matrix.level }}", path: out, retention-days: 30 }
+
+  guide:
+    name: Roads for directions
+    needs: cut
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: cut, path: cut }
+      - run: |
+          set -o pipefail
+          pip -q install osmium
+          mkdir out
+          python tools/data/guide.py cut/roads.pbf out | tee -a "$GITHUB_STEP_SUMMARY" &
+          python tools/data/forks.py cut/roads.pbf out/forks.json out/forks.tsv | tee forks.txt; wait -n
+          (echo '```'; cat forks.txt; echo '```') >> "$GITHUB_STEP_SUMMARY"; ls -l out
+      - uses: actions/upload-artifact@v4
+        with: { name: guide, path: out, retention-days: 30 }

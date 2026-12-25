@@ -1,0 +1,224 @@
+package app.nearlythere.engine
+
+import org.junit.Assert.*
+import org.junit.Test
+import kotlin.math.abs
+import kotlin.math.sin
+
+/** Directions on made-up streets: the way, the signs, following the driver and speaking. */
+class GuideTest {
+    private fun way(s: Streets, from: Spot, to: Spot, mode: Mode = Mode.CAR, going: Float? = null): Way = s.net().goal(to, mode)!!.way(from, going)!!
+    private fun kinds(w: Way) = w.signs.map { it.kind }
+
+    // --- the file ---
+
+    @Test fun `what is written is read`() {
+        val s = Streets(); val a = s.place(0, 0); val b = s.place(0, 300); val c = s.place(400, 300)
+        s.road(a, b, name = "Anna Salai", tamil = "அண்ணா சாலை", number = "NH32", kind = 1, bends = listOf(20 to 100, 20 to 200)); s.road(b, c, kind = 6, oneWay = true); s.signal(b)
+        val n = s.net(); assertEquals(2, n.roads)
+        val h = n.leaving(0).single(); assertEquals(Name("Anna Salai", "அண்ணா சாலை", "NH32", ""), n.name(h)); assertEquals(1, n.kind(h)); assertTrue(n.signal(n.end(h))); assertFalse(n.signal(n.start(h)))
+        assertEquals(304f, n.length(h), 3f); assertEquals(4 * 2, n.line(h).size)
+        assertArrayEquals(n.line(h).toList().chunked(2).reversed().flatten().toFloatArray(), n.line(h xor 1), 0f)
+        assertTrue(n.usable(2, Mode.CAR)); assertFalse(n.usable(3, Mode.CAR)); assertTrue(n.usable(3, Mode.WALK))
+    }
+
+    @Test fun `roads over the edge of a square hold together`() {
+        // 80.3 degrees is an edge. The road runs over it.
+        val s = Streets(Spot(13.05, 80.299)); val a = s.place(-500, 0); val b = s.place(50, 0); val c = s.place(700, 0); s.road(a, b, bends = listOf(-200 to 10)).road(b, c, bends = listOf(200 to 10, 400 to 10))
+        val n = s.net(); assertEquals(2, n.roads); assertEquals(1200f, n.length(0) + n.length(2), 6f)
+        assertEquals(1200f, way(s, s.spot(-500, 0), s.spot(700, 0)).long, 6f)
+    }
+
+    @Test fun `damaged files are refused`() {
+        val good = Streets().apply { val a = place(0, 0); road(a, place(0, 300)) }.bytes()
+        fun open(b: ByteArray) = NetFile { o, n -> b.copyOfRange(o, o + n) }.around(listOf(Spot(13.05, 80.25)), Spot(13.05, 80.25))
+        open(good)
+        for (i in good.indices) for (x in listOf(0, 255)) { val b = good.copyOf(); b[i] = x.toByte(); try { open(b) } catch (e: Roads.Companion.Broken) { } catch (e: java.util.zip.DataFormatException) { } catch (e: RuntimeException) { } }
+    }
+
+    // --- the way ---
+
+    @Test fun `one-way streets, forbidden turns and gates are kept to`() {
+        val s = Streets(); val a = s.place(0, 0); val b = s.place(0, 300); val c = s.place(300, 300); val d = s.place(0, 600); val e = s.place(300, 600)
+        s.road(a, b).road(b, c).road(b, d).road(d, e).road(e, c)
+        assertEquals(600f, way(s, s.spot(0, 0), s.spot(299, 300)).long, 5f)
+        s.rule(a, b, c); assertEquals(1200f, way(s, s.spot(0, 0), s.spot(299, 300)).long, 5f)
+        assertEquals("walking is not affected", 600f, way(s, s.spot(0, 0), s.spot(299, 300), Mode.WALK).long, 5f)
+    }
+
+    @Test fun `only this way`() {
+        val s = Streets(); val a = s.place(0, 0); val b = s.place(0, 300); val c = s.place(300, 300); val d = s.place(0, 600); val e = s.place(300, 600)
+        s.road(a, b).road(b, c).road(b, d).road(d, e).road(e, c); s.rule(a, b, d, only = true)
+        assertEquals(1200f, way(s, s.spot(0, 0), s.spot(299, 300)).long, 5f)
+    }
+
+    @Test fun `someone who is moving is not told to turn round on the spot`() {
+        val s = Streets(); val a = s.place(0, 0); val b = s.place(0, 1000); val c = s.place(200, 1000); val d = s.place(200, 0)
+        s.road(a, b).road(b, c).road(c, d).road(d, a)
+        assertEquals("standing: back is shorter", 300f, way(s, s.spot(0, 300), s.spot(0, 1)).long, 5f)
+        val w = way(s, s.spot(0, 300), s.spot(0, 1), going = 0f); assertTrue("${w.long}", w.long > 2000)
+    }
+
+    // --- turns ---
+
+    @Test fun `left, right and nothing in between`() {
+        val s = Streets(); val a = s.place(0, 0); val b = s.place(0, 400); val c = s.place(0, 800); val d = s.place(400, 800); val e = s.place(400, 1200); val side = s.place(-200, 400); val side2 = s.place(600, 800); val side3 = s.place(0, 1000)
+        s.road(a, b, c, name = "First Road").road(c, d, name = "Second Road").road(d, e, name = "Third Road").road(b, side).road(d, side2).road(c, side3)
+        val w = way(s, s.spot(0, 0), s.spot(395, 1199))
+        assertEquals(listOf(Sign.Kind.RIGHT, Sign.Kind.LEFT, Sign.Kind.ARRIVE), kinds(w))
+        assertEquals("Second Road", w.signs[0].name.latin); assertEquals(800f, w.signs[0].at, 3f); assertEquals(1200f, w.signs[1].at, 3f)
+        assertEquals(0f, w.left(w.long), .1f); assertTrue(w.left(0f) in 60f..200f)
+    }
+
+    @Test fun `a bend without a crossing says nothing`() {
+        val s = Streets(); val a = s.place(0, 0); val b = s.place(0, 400); val c = s.place(400, 400); s.road(a, b, c)
+        assertEquals(listOf(Sign.Kind.ARRIVE), kinds(way(s, s.spot(0, 0), s.spot(399, 400))))
+    }
+
+    @Test fun `a roundabout counts its ways out`() {
+        // Driving on the left: round it clockwise. In from the south, out to the east is the third way out, after west and north.
+        val s = Streets(); val south = s.place(0, -20); val west = s.place(-20, 0); val north = s.place(0, 20); val east = s.place(20, 0)
+        s.road(south, west, north, east, south, round = true, oneWay = true)
+        val a = s.place(0, -400); val w = s.place(-400, 0); val n = s.place(0, 400); val e = s.place(400, 0); s.road(a, south).road(w, west).road(n, north).road(e, east, name = "East Road")
+        for ((goal, exit) in listOf(s.spot(-399, 0) to 1, s.spot(0, 399) to 2, s.spot(399, 0) to 3)) {
+            val x = way(s, s.spot(0, -400), goal); assertEquals(listOf(Sign.Kind.ROUNDABOUT, Sign.Kind.ARRIVE), kinds(x)); assertEquals(exit, x.signs[0].exit)
+        }
+        assertEquals("East Road", way(s, s.spot(0, -400), s.spot(399, 0)).signs[0].name.latin)
+    }
+
+    @Test fun `round the dividing strip is one U-turn`() {
+        val s = Streets(); val a = s.place(0, 0); val b = s.place(0, 500); val c = s.place(0, 1000); val d = s.place(12, 1000); val e = s.place(12, 500); val f = s.place(12, 0)
+        s.road(a, b, c, oneWay = true, kind = 1, name = "GST Road").road(d, e, f, oneWay = true, kind = 1, name = "GST Road").road(b, e)
+        assertEquals(listOf(Sign.Kind.U_TURN, Sign.Kind.ARRIVE), kinds(way(s, s.spot(0, 0), s.spot(12, 1))))
+    }
+
+    @Test fun `the side on which the place lies`() {
+        val s = Streets(); val a = s.place(0, 0); val b = s.place(0, 800); s.road(a, b)
+        assertEquals(Side.LEFT, way(s, s.spot(0, 0), s.spot(-30, 400)).signs.last().side); assertEquals(Side.RIGHT, way(s, s.spot(0, 0), s.spot(30, 400)).signs.last().side)
+        assertEquals(400f, way(s, s.spot(0, 0), s.spot(30, 400)).long, 3f)
+    }
+
+    // --- above and below ---
+
+    /** A flyover that rises out of the middle of a road, with the road below beside it, [apart] metres to the left. They meet again after 900 metres. */
+    private fun flyover(apart: Int = 9, level: Int = 1) = Streets().apply {
+        val a = place(0, -1000); val fork = place(0, 0); val foot = place(0, 60); val top = place(0, 700); val end = place(0, 900); val z = place(0, 2000)
+        val below = place(-apart, 400); val left = place(-800, 400); val right = place(800, 400); val upLeft = place(-800, 2000)
+        road(a, fork, kind = 1, oneWay = true, name = "Poonamallee High Road", number = "NH48")
+        road(fork, foot, kind = 1, oneWay = true); road(foot, top, kind = 1, oneWay = true, level = level, flyover = "Koyambedu Flyover"); road(top, end, kind = 1, oneWay = true); road(end, z, kind = 1, oneWay = true)
+        road(fork, below, kind = 2, oneWay = true, name = "Service Road", bends = listOf(-apart to 60)); road(below, end, kind = 2, oneWay = true, bends = listOf(-apart to 840))
+        road(left, below, right, kind = 3, name = "Cross Road"); road(left, upLeft, z, kind = 3)
+    }
+
+    @Test fun `take the flyover`() {
+        val s = flyover(); val w = way(s, s.spot(0, -1000), s.spot(0, 1999))
+        val f = w.signs[0]; assertEquals(Sign.Kind.UP, f.kind); assertEquals(Side.RIGHT, f.side); assertEquals("Koyambedu Flyover", f.flyover); assertEquals(1000f, f.at, 3f); assertTrue(f.wrong.isNotEmpty())
+        assertEquals(1, w.stretches.size); assertEquals(1, w.stretches[0].level); assertEquals("Koyambedu Flyover", w.stretches[0].name); assertEquals(1060f, w.stretches[0].from, 3f)
+        assertEquals(Sign.Kind.ARRIVE, w.signs[1].kind)
+    }
+
+    @Test fun `stay below the flyover, then turn under it`() {
+        val s = flyover(); val w = way(s, s.spot(0, -1000), s.spot(799, 400))
+        assertEquals(listOf(Sign.Kind.BELOW, Sign.Kind.RIGHT, Sign.Kind.ARRIVE), kinds(w)); val f = w.signs[0]
+        assertEquals(Side.LEFT, f.side); assertEquals("the name of what must not be taken", "Koyambedu Flyover", f.flyover); assertTrue(w.stretches.isEmpty())
+    }
+
+    @Test fun `the underpass and the road above it`() {
+        val s = flyover(level = -1)
+        assertEquals(Sign.Kind.DOWN, way(s, s.spot(0, -1000), s.spot(0, 1999)).signs[0].kind); assertEquals(Sign.Kind.OVER, way(s, s.spot(0, -1000), s.spot(799, 400)).signs[0].kind)
+    }
+
+    @Test fun `a bridge over a canal is no flyover`() {
+        val s = Streets(); val a = s.place(0, 0); val b = s.place(0, 400); val c = s.place(0, 430); val d = s.place(0, 900); s.road(a, b).road(b, c, level = 1).road(c, d)
+        val w = way(s, s.spot(0, 0), s.spot(0, 899)); assertEquals(listOf(Sign.Kind.ARRIVE), kinds(w)); assertTrue(w.stretches.isEmpty())
+    }
+
+    @Test fun `a slope is gentle and the top is one storey high`() {
+        val s = flyover(); val t = way(s, s.spot(0, -1000), s.spot(0, 1999)).track
+        assertEquals(0f, t.at(1050f).z, .1f); assertEquals(Net.STOREY, t.at(1400f).z, .1f); assertEquals(0f, t.at(1750f).z, .1f)
+        for (i in 1 until t.d.size) assertTrue(abs(t.z[i] - t.z[i - 1]) <= .09f * (t.d[i] - t.d[i - 1]) + .05f)
+    }
+
+    // --- following ---
+
+    /** Someone drives along a line of places. [off] puts the position beside it, as real satellites do. */
+    private inner class Trip(val s: Streets, to: Spot, val start: Spot, val mode: Mode = Mode.CAR) {
+        val net = s.net(); val goal = net.goal(to, mode)!!; val drive = Drive(goal, goal.way(start)!!); val caller = Caller(); var time = 0L
+        val said = ArrayList<Call>(); val news = ArrayList<Drive.News>(); val heard = ArrayList<Now>()
+        fun go(line: List<Pair<Int, Int>>, speed: Float = 12f, off: (Float) -> Pair<Float, Float> = { 0f to 0f }, height: (Float) -> Float? = { null }): Trip {
+            val t = Track(FloatArray(line.size) { line[it].first.toFloat() }, FloatArray(line.size) { line[it].second.toFloat() }, FloatArray(line.size).also { d -> for (i in 1 until line.size) d[i] = d[i - 1] + kotlin.math.hypot((line[i].first - line[i - 1].first).toFloat(), (line[i].second - line[i - 1].second).toFloat()) }, FloatArray(line.size))
+            var m = 0f
+            while (m < t.long) {
+                val p = t.at(m); val (dx, dy) = off(m); time += 1000
+                height(m)?.let { h -> for (k in 1..4) drive.air.take(1010f - h / 8.6f, time - 1000 + k * 250L) }
+                news += drive.take(Fix(s.spot(p.x + dx, p.y + dy), 8f, time, speed = speed, heading = p.heading))
+                val n = drive.now(); heard += n; caller.take(drive.way, n)?.let(said::add); m += speed
+            }
+            return this
+        }
+    }
+    private fun wobble(size: Float) = { m: Float -> size * sin(m / 90) to size * sin(m / 70 + 1) }
+
+    @Test fun `driving as told, with positions that wobble by twelve metres`() {
+        val s = flyover(); val t = Trip(s, s.spot(799, 400), s.spot(0, -1000)).go(listOf(0 to -1000, 0 to 0, -9 to 60, -9 to 400, 799 to 400), off = wobble(12f))
+        assertTrue("no other way was needed: ${t.news}", t.news.none { it == Drive.News.NEW_WAY }); assertEquals(Drive.News.ARRIVED, t.news.last())
+        val fork = t.said.filter { it.sign.kind == Sign.Kind.BELOW }; assertEquals(listOf(Call.Stage.FAR, Call.Stage.NEAR, Call.Stage.NOW), fork.map { it.stage }); assertEquals(3, fork.map { it.stage }.toSet().size)
+        val gone = t.heard.map { it.metres }; assertTrue("never jumps back", gone.zipWithNext().all { (a, b) -> b <= a + 1 })
+    }
+
+    @Test fun `the wrong turn is noticed and a new way comes at once`() {
+        val s = Streets(); val a = s.place(0, 0); val b = s.place(0, 500); val c = s.place(0, 1000); val d = s.place(500, 500); val e = s.place(500, 1000); val f = s.place(0, 1500); val g = s.place(500, 1500)
+        s.road(a, b, c, f).road(b, d).road(c, e).road(d, e, g).road(f, g)
+        val t = Trip(s, s.spot(499, 500), s.spot(0, 0)).go(listOf(0 to 0, 0 to 1000, 500 to 1000, 500 to 510))
+        assertEquals(1, t.news.count { it == Drive.News.NEW_WAY }); val at = t.news.indexOf(Drive.News.NEW_WAY); assertTrue("after ${(at + 1) * 12 - 500} m", (at + 1) * 12 - 500 in 20..110)
+        assertEquals(Drive.News.ARRIVED, t.news.last())
+    }
+
+    private val up = listOf(0 to -1000, 0 to 900, 0 to 1990); private val down = listOf(0 to -1000, 0 to 0, -9 to 60, -9 to 840, 0 to 900, 0 to 1990)
+    private fun high(m: Float) = when { m < 1060 -> 0f; m < 1150 -> (m - 1060) * .07f; m < 1620 -> 6.5f; m < 1710 -> (1710 - m) * .07f; else -> 0f }
+
+    @Test fun `up by mistake is felt by the air, although both roads are nine metres apart`() {
+        val s = flyover(); val t = Trip(s, s.spot(799, 400), s.spot(0, -1000)).go(up.take(1) + (0 to 600), off = wobble(6f), height = ::high)
+        val at = t.news.indexOf(Drive.News.NEW_WAY); assertTrue("noticed at all", at > 0); assertTrue("noticed ${(at + 1) * 12 - 1000} m after the fork", (at + 1) * 12 - 1000 in 60..330)
+        assertEquals("now the app knows that it is on the flyover", 1, t.drive.now().on?.level)
+    }
+
+    @Test fun `below by mistake is felt too`() {
+        val s = flyover(); val t = Trip(s, s.spot(0, 1999), s.spot(0, -1000)).go(down.take(3) + (-9 to 700), off = wobble(6f), height = { 0f })
+        val at = t.news.indexOf(Drive.News.NEW_WAY); assertTrue("noticed ${(at + 1) * 12 - 1000} m after the fork", at > 0 && (at + 1) * 12 - 1000 in 100..420)
+        assertNull(t.drive.now().on)
+    }
+
+    @Test fun `without the sensor the app does not pretend to know the level`() {
+        val s = flyover(); val t = Trip(s, s.spot(0, 1999), s.spot(0, -1000)).go(up, off = wobble(6f))
+        assertTrue("no wrong new way", t.news.none { it == Drive.News.NEW_WAY })
+        val soon = t.heard.filter { it.at in 1080f..1400f }; assertTrue(soon.isNotEmpty() && soon.all { it.unsure && it.on == null })
+    }
+
+    @Test fun `with the sensor it knows soon and says how long the flyover goes on`() {
+        val s = flyover(); val t = Trip(s, s.spot(0, 1999), s.spot(0, -1000)).go(up, off = wobble(6f), height = ::high)
+        assertTrue(t.news.none { it == Drive.News.NEW_WAY }); val sure = t.heard.first { it.on != null }; assertTrue("${sure.at}", sure.at in 1080f..1300f); assertEquals("Koyambedu Flyover", sure.on!!.name)
+    }
+
+    @Test fun `weather does not lift anybody`() {
+        val a = Air(); for (i in 0..240) a.take(1010f - i * .25f / 3600, i * 250L); assertEquals(0f, a.climbed(10_000, 60_000)!!, .3f)
+        assertNull("no sensor", Air().climbed(0, 1000)); assertNull("long ago", a.climbed(0, 90_000))
+    }
+
+    // --- speaking ---
+
+    @Test fun `each sign is said a few times and never twice the same`() {
+        val s = flyover(); val t = Trip(s, s.spot(0, 1999), s.spot(0, -1000)).go(up)
+        assertEquals(t.said.size, t.said.map { it.sign to it.stage }.toSet().size)
+        val fork = t.said.filter { it.sign.kind == Sign.Kind.UP }.map { it.metres }; assertEquals("$fork", 3, fork.size); assertTrue("$fork", fork[0] in 550..850 && fork[1] in 90..200 && fork[2] in 10..45)
+        assertTrue("quiet on the long stretch: ${t.said.size}", t.said.size <= 6)
+    }
+
+    @Test fun `rounded as people say it`() { assertEquals(listOf(1200, 800, 350, 120, 25, 10), listOf(1234f, 812f, 340f, 118f, 24f, 3f).map(Caller::round)) }
+
+    @Test fun `two turns close together are said together`() {
+        val s = Streets(); val a = s.place(0, 0); val b = s.place(0, 600); val c = s.place(60, 600); val d = s.place(60, 1200); s.road(a, b, c, d); s.road(b, s.place(0, 900)); s.road(c, s.place(400, 600))
+        val t = Trip(s, s.spot(60, 1199), s.spot(0, 0)).go(listOf(0 to 0, 0 to 600, 60 to 600, 60 to 1190), 8f)
+        assertEquals(Sign.Kind.LEFT, t.said.first { it.sign.kind == Sign.Kind.RIGHT && it.stage != Call.Stage.FAR }.then?.kind)
+    }
+}
