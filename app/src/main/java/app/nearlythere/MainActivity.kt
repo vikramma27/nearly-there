@@ -1,25 +1,30 @@
 package app.nearlythere
 
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import app.nearlythere.engine.Invite
+import app.nearlythere.ui.App
 import app.nearlythere.ui.Look
-import app.nearlythere.ui.Welcome
-import app.nearlythere.ui.Home
 
 class MainActivity : ComponentActivity() {
+    private val nt get() = application as NearlyThere
+
+    override fun attachBaseContext(c: Context) = super.attachBaseContext(Me.words(c))
+
     override fun onCreate(saved: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(saved)
-        val me = (application as NearlyThere).me
-        setContent {
-            Look {
-                val name by me.name.collectAsState()
-                name?.let { Home(it) } ?: Welcome(me::start)
-            }
-        }
+        if (saved == null) invite(intent)
+        setContent { Look { App(nt) } }
     }
+
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); invite(i) }
+    private fun invite(i: Intent?) { i?.data?.toString()?.let(Invite::find)?.let { nt.invited.value = it } }
+
+    override fun onStart() { super.onStart(); nt.visible = true; nt.notices.clear() }
+    override fun onStop() { nt.visible = false; super.onStop() }
 }

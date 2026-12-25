@@ -28,6 +28,8 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          GOOGLE_WEB_CLIENT: ${{ secrets.GOOGLE_WEB_CLIENT }}
         run: |
           export KEYSTORE_FILE="$RUNNER_TEMP/key.jks"; echo "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_FILE"
           gradle --console=plain :app:${{ matrix.task }}

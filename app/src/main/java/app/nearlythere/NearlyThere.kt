@@ -1,7 +1,24 @@
 package app.nearlythere
 
 import android.app.Application
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
 class NearlyThere : Application() {
     val me by lazy { Me(this) }
+    val data by lazy { Data(this) }
+    val cloud by lazy { Cloud(this) }
+    val where by lazy { Where(this) }
+    val notices by lazy { Notices(this) }
+    val session by lazy {
+        Session(this).also { s -> CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch { s.said.collect { if (!visible) notices.say(it) } } }
+    }
+
+    /** A code from an invite link that the person has just tapped. */
+    val invited = MutableStateFlow<String?>(null)
+    /** While the app is on the screen it says things there, else in a notification. */
+    var visible = false
 }
