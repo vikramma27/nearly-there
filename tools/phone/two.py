@@ -70,10 +70,7 @@ try:
     ok(f"liked at the same moment: {name[5:]} is settled on both phones")
 
     def go(p):
-        p.tap("Share and start")
-        if p.sdk >= 33:
-            p.answer(True)
-        p.see("Stop sharing", 40)
+        p.share()
 
     both(go)
     a.see("Kavin is on the way", 40)

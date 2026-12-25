@@ -15,6 +15,7 @@ class Phone:
         self.out = pictures
         os.makedirs(pictures, exist_ok=True)
         self.sdk = int(self.sh("getprop ro.build.version.sdk"))
+        self.adb("logcat", "-G", "16M")  # enough for a whole test, also with what the database client says about its work
         self.size = tuple(map(int, re.findall(r"(\d+)x(\d+)", self.sh("wm size"))[-1]))
         self.at = None  # a place, or a function that says where the phone is by now
         self.speed = None  # metres a second
@@ -99,7 +100,7 @@ class Phone:
             if time.time() > end:
                 self.picture("not-found")
                 with open(f"{self.out}/not-found.txt", "w", encoding="utf-8") as f:
-                    f.write(self.sh("dumpsys location | head -150") + "\n\n" + self.sh(f"logcat -d -t 400 --pid=$(pidof {APP})"))
+                    f.write(self.sh("dumpsys location | head -150") + "\n\n" + self.sh(f"logcat -d -t 1500 --pid=$(pidof {APP})"))
                 raise SystemExit(f"Not on the screen: {getattr(want, 'pattern', want)!r}. There is: {[w for x in ns for w in self.words(x)]}")
             time.sleep(0.7)
 
@@ -136,6 +137,21 @@ class Phone:
         self.sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
         time.sleep(0.8)
         return n
+
+    def share(self, seconds=40):
+        """Starts sharing. When the friend's line appears in just that moment, the button moves away under the finger; a person would tap again."""
+        for turn in range(3):
+            self.tap("Share and start")
+            if self.sdk >= 33:
+                self.answer(True, 6)
+            end = time.time() + seconds / 3
+            while time.time() < end:
+                if self.has("Stop sharing"):
+                    return
+                if self.has("Share and start") and time.time() > end - seconds / 6:
+                    break
+                time.sleep(.7)
+        self.see("Stop sharing", 10)
 
     def type(self, text, field=0):
         plain = lambda t: (t or "").replace(" ", "").upper()

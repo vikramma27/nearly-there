@@ -220,6 +220,8 @@ private fun Places(nt: NearlyThere, o: Session.State.Open, title: String, previe
         value = withContext(Dispatchers.Default) { Rank.suggest(r, wish.a, wish.b, v, wish.wanted, month) }
         Log.i("NearlyThere", "suggestions in ${(System.nanoTime() - t) / 1_000_000} ms")
     }
+    // Also when the network comes back later, or someone thinks about it for a long time.
+    LaunchedEffect(Unit) { while (true) { delay(20_000); nt.live.look() } }
     LaunchedEffect(found) { light(found?.list?.firstOrNull()?.let { f -> Lit(f.venue.spot, found!!.list.map { it.venue.spot }) }) }
     var searching by rememberSaveable { mutableStateOf(false) }
     val doing = rememberDoing(); val mineLiked = o.m.liked(me); val theirs = o.m.likes[o.m.friendOf(me)].orEmpty()

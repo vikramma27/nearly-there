@@ -164,6 +164,7 @@ class GuideService : Service() {
         if (!BuildConfig.TRIAL) return
         val all = (0..(w.long / 15).toInt()).map { w.track.at(it * 15f).let { p -> w.net.plane.spot(p.x, p.y) to p.z } }.chunked(50); val name = System.nanoTime() / 1_000_000
         all.forEachIndexed { i, l -> Log.i("NearlyThere", "route $name $i/${all.size} " + l.joinToString(" ") { (s, z) -> String.format(Locale.US, "%.6f,%.6f,%.1f", s.lat, s.lon, z) }) }
+        w.signs.forEach { if (it.name != Name.NONE) Log.i("NearlyThere", "onto $name ${it.name}") }
         w.signs.forEach { Log.i("NearlyThere", "sign $name ${it.at.toInt()} ${it.kind} ${it.side} ${it.flyover}") }
     }
 
