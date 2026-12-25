@@ -1,10 +1,13 @@
 // Films the front page, picture by picture: the clock of the page is moved by hand, so the clip never stutters.
-// usage: node front.mjs <folder of the site> <out.mp4> [--tall] [--look 3,12,30]   (--look: only single pictures at these seconds)
+// usage: node front.mjs <folder of the site> <out.mp4> [--tall] [--parts 4] [--look 3,12,30]
+// --look: only single pictures at these seconds. --parts: so many browsers at once; each needs about 1 GB of memory.
 import {spawn} from 'node:child_process'
 import {writeFile,rm} from 'node:fs/promises'
 import {serve,browser} from './browser.mjs'
+import os from 'node:os'
+os.setPriority(os.constants.priority.PRIORITY_LOW) // the computer stays usable
 const[site,out]=process.argv.slice(2),tall=process.argv.includes('--tall'),look=process.argv.includes('--look')&&process.argv[process.argv.indexOf('--look')+1].split(',').map(Number)
-const FPS=60,[w,h,scale]=tall?[432,768,2.5]:[1920,1080,1],PARTS=4
+const FPS=60,[w,h,scale]=tall?[432,768,2.5]:[1920,1080,1],PARTS=+(process.argv.includes('--parts')&&process.argv[process.argv.indexOf('--parts')+1])||1
 // Where the page stands at which second: [seconds, part of the page, how far through it].
 const PLAN=[[0,'film',0],[2.6,'film',0],[33.5,'film',.93],[36,'film',.955],[38.2,'film',1],[39.6,'says',0],[43.8,'says',.72],[45,'says',.92],[46.6,'how',0],[54.6,'how',.97],[56.6,'up',0],[68,'up',1],[70,'private',0],[75,'private',1],[76.6,'get',0],[80,'get',0]]
 const LONG=PLAN.at(-1)[0]
@@ -24,7 +27,7 @@ const open=async()=>{const b=await browser(),t=await b.tab(null,w,h,scale);await
 const shot=async t=>Buffer.from((await t.call('Page.captureScreenshot',{format:'jpeg',quality:96})).data,'base64')
 if(look){const l=[...look].sort((a,b)=>a-b);await Promise.all([0,1,2].map(async k=>{const t=await open();for(const x of l.slice(Math.ceil(l.length*k/3),Math.ceil(l.length*(k+1)/3))){await t.js(`TO(${Math.max(0,x-1.5)},.08)`);await t.js(`TO(${x},1/60)`);await writeFile(out.replace(/\.\w+$/,`-${String(x).padStart(2,'0')}.jpg`),await shot(t))}if(t.seen.length)console.log(t.seen.join('\n'));await t.end()}))}
 else{const all=Math.round(LONG*FPS),files=[],begun=Date.now();await Promise.all([...Array(PARTS)].map(async(_,k)=>{const a=Math.round(all*k/PARTS),e=Math.round(all*(k+1)/PARTS),f=files[k]=`${out}.${k}.mp4`
-    const x=spawn('ffmpeg',['-v','error','-y','-f','image2pipe','-framerate',FPS,'-c:v','mjpeg','-i','-','-an','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-c:v','libx264','-preset','slow','-crf',23,'-g',FPS*2,'-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',f],{stdio:['pipe','inherit','inherit']}),done=new Promise(r=>x.on('close',r))
+    const x=spawn('ffmpeg',['-v','error','-y','-f','image2pipe','-framerate',FPS,'-c:v','mjpeg','-i','-','-an','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-c:v','libx264','-preset','slow','-threads','2','-crf',23,'-g',FPS*2,'-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',f],{stdio:['pipe','inherit','inherit']}),done=new Promise(r=>x.on('close',r))
     const t=await open();await t.js(`TO(${Math.max(0,a/FPS-2.5)},.08)`);await t.js(`TO(${a/FPS},1/60)`)
     for(let i=a;i<e;i++){await t.js(`TO(${i/FPS},1)`);if(!x.stdin.write(await shot(t)))await new Promise(r=>x.stdin.once('drain',r))}
     x.stdin.end();await done;if(t.seen.length)console.log(t.seen.join('\n'));await t.end()}))

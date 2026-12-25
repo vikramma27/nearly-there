@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>Stage</title>
+<!-- Open type (OFL) for the styles of single videos; everything else is written in Anek Tamil, the type of the app. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..900;1,9..144,400..900&family=Bangers&family=Press+Start+2P&family=Caveat:wght@500..700&family=Roboto+Mono:wght@500;700&display=block">
+<style>@font-face{font-family:Anek;src:url(/font/anek_tamil.ttf);font-weight:100 800;font-stretch:75% 125%}body{margin:0;background:#000}canvas{display:block}</style>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script type="module">
+import{FPS,speech,city}from'./kit.js'
+import{studio}from'./sound.js'
+const c=document.getElementById('c'),g=c.getContext('2d',{alpha:false})
+const json=async u=>(await fetch(u)).json()
+window.open_=async name=>{const m=(await import(`./films/${name}.js`)).default,L=await json('/lines.json'),V=await json('/voices/voices.json').catch(()=>({}))
+  await Promise.all(['400 40px Anek','800 40px Anek','700 40px Fraunces','italic 500 40px Fraunces','40px Bangers','16px "Press Start 2P"','600 40px Caveat','700 40px "Roboto Mono"'].map(f=>document.fonts.load(f,'Aa மீ')))
+  const K=city(await json('/city.json')),F=await m({say:speech(V,L),city:K,json,world,picture:async u=>createImageBitmap(await(await fetch(u)).blob())});window.F=F
+  return{seconds:F.seconds,frames:Math.round(F.seconds*FPS)}}
+/** The 3D city of the front page, held still and moved by hand. shot(part of the page, how far through it, milliseconds): its picture. */
+const world=async()=>{const i=document.createElement('iframe');i.style='position:absolute;left:0;top:0;width:540px;height:960px;border:0;z-index:-1';i.src='/site/index.html';document.body.append(i);await new Promise(r=>i.onload=r);const w=i.contentWindow;for(let k=0;k<600&&!w.WORLD;k++)await new Promise(r=>setTimeout(r,50));if(!w.WORLD)throw new Error('The 3D city did not start')
+  let v=w.performance.now()+1000;w.performance.now=()=>v;w.requestAnimationFrame=()=>0;w.WORLD.sharp=[2,4];const d=w.document,k=d.getElementById('world')
+  return{shot(part,p,ms,show=1){const s=w.WORLD.spot[part];v+=400;w.SHOW=show;w.WORLD.once(s.y+p*(s.h-w.innerHeight),ms);return k},far:()=>d.getElementById('far').textContent}}
+const one=async i=>{const t=i/FPS;if(F.before)await F.before(t,i);g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.shadowColor='transparent';g.filter='none';g.fillStyle='#000';g.fillRect(0,0,1080,1920);g.save();F.draw(g,t);g.restore();return new Promise(r=>c.toBlob(r,'image/jpeg',.95))}
+/** Draws the pictures a to b and sends each one off. */
+window.shoot=async(id,a,b)=>{for(let i=a;i<b;i++)await fetch(`/frame/${id}`,{method:'POST',body:await one(i)})}
+window.sound=async id=>{const s=studio(F.seconds);if(F.lines?.length)await s.load(F.lines.map(l=>l.name),n=>`/voices/${n}.wav`);F.sound(s);await fetch(`/sound/${id}`,{method:'POST',body:await s.wav()})}
+</script>

@@ -1,0 +1,25 @@
+// A chat. Kavin says five minutes, three times. The clock disagrees.
+import{W,H,C,cl,span,mix,soft,out,back,expo,io,spring,rgba,text,rise,rr,dot,phone,trip,pin,goal,end,shake,glow}from'../kit.js'
+export default async({say,city})=>{
+  const q=say('chat1',.12),a=say('chat2',q.end+1.25),b=say('chat3',a.end+1.7),c=say('chat4',b.end+1.7),d=say('chat5',c.end+1.7),e=say('chat6',d.end+1.75),last=e.at-.35,seconds=e.end+1.35
+  const msgs=[[a.at-.95,1,'Where are you?'],[a.at,0,'5 minutes!'],[b.at-1,1,'Where ARE you?'],[b.at,0,'5 minutes, da.'],[c.at-1,1,'KAVIN.'],[c.at,0,'Literally 5 minutes.']],sep=[[a.at-1.1,'5:00 PM'],[b.at-1.15,'5:24 PM'],[c.at-1.15,'5:47 PM']]
+  const clock=t=>{const s=[[a.at-1.1,300],[b.at-1.7,300],[b.at-1.1,324],[c.at-1.7,324],[c.at-1.1,347],[99,347]];let i=0;while(i<s.length-2&&t>=s[i+1][0])i++;const m=Math.round(mix(s[i][1],s[i+1][1],io(span(t,s[i][0],s[i+1][0]))));return`${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}`}
+  const chat=(g,t)=>{g.fillStyle='#EDEAFB';g.fillRect(0,0,360,760);let y=112;const items=[];for(const[s,x]of sep)items.push([s,'sep',x]);for(const m of msgs)items.push([m[0],m[1]?'me':'he',m[2]]);items.sort((p,r)=>p[0]-r[0]);const hs=items.map(i=>i[1]==='sep'?44:72);let all=0;items.forEach((i,n)=>{all+=hs[n]*soft(span(t,i[0]-.1,i[0]+.15))});y-=Math.max(0,all-430)
+    items.forEach((i,n)=>{const u=t-i[0]+.05;if(u<=0)return;const k=back(cl(u/.24),2);if(i[1]==='sep')text(g,i[2],180,y+10,{size:17,weight:620,color:'#7A76A0',alpha:cl(u*5)});else{const me=i[1]==='me';g.save();g.font='600 26px Anek';g.fontStretch='normal';const w=g.measureText(i[2]).width+38;g.translate(me?342:18,y+58);g.scale(k,k);rr(g,me?-w:0,-56,w,54,[20,20,me?4:20,me?20:4],me?C.night:'#fff');text(g,i[2],me?-w/2:w/2,-44,{size:26,weight:600,color:me?'#fff':C.night});g.restore()}y+=hs[n]*soft(span(t,i[0]-.1,i[0]+.15))})
+    const w=msgs.find(m=>!m[1]&&t>m[0]-.72&&t<m[0]);if(w){rr(g,18,y+4,82,46,20,'#fff');for(let i=0;i<3;i++)dot(g,40+i*19,y+27-5*Math.max(0,Math.sin(t*13-i*.9)),5,'#8F8BB8')}
+    g.fillStyle='#fff';g.fillRect(0,0,360,92);g.fillStyle='rgba(23,21,59,.1)';g.fillRect(0,91,360,1);dot(g,46,60,21,C.red);text(g,'K',46,45,{size:27,weight:800});text(g,'Kavin',80,36,{size:25,weight:760,color:C.night,align:'left'});text(g,w?'typing…':'online',80,63,{size:17,weight:500,color:w?C.green:'#7A76A0',align:'left'});rr(g,16,694,328,46,23,'#fff');text(g,'Message',38,706,{size:20,weight:480,color:'#A5A1C6',align:'left'})}
+  const map=(g,t)=>{const u=t-d.at+.1,k=out(cl(u/2.6)),v={x:mix(1700,2050,k),y:mix(2650,2560,k),z:mix(.5,.27,k),px:180,py:270};g.fillStyle=C.night;g.fillRect(0,0,360,760);city.draw(g,v,{w:[.6,.9,1.2,1.7,2.4]});city.trail(g,v,city.K.part(.04,1),C.red,5);const K=city.spot(v,city.K.on(.04)),G=city.spot(v,city.G);goal(g,...G,10,t);pin(g,...K,15,C.red,'K');trip(g,16,mix(790,508,back(cl((u-.25)/.45),1.2)),328,{me:0,he:31,place:'Palladium, Velachery',note:'Kavin has just set off'})}
+  return{seconds,lines:[q,a,b,c,d,e],draw(g,t){
+    const r=t-d.at,hot=span(r,-.05,.1),[sx,sy]=shake(r-.55,34,7);g.fillStyle=C.yellow;g.fillRect(0,0,W,H);if(hot>0){g.fillStyle=C.red;g.beginPath();g.arc(W/2,1150,hot*1700,0,7);g.fill()}
+    g.save();g.translate(sx,sy)
+    const hide=q.end+.12;if(t<hide+.4){const l='How long is 5 minutes in Chennai?';text(g,l,W/2,236,{size:118,weight:800,wide:112,color:C.night,max:900,alpha:1-span(t,hide,hide+.2)});}
+    if(t>hide+.1&&r<0){const f=spring(t-hide-.1,2,7),run=[b,c].some(l=>t>l.at-1.7&&t<l.at-1.05);text(g,clock(t),W/2+(run?Math.sin(t*70)*5:0),250,{size:300*Math.max(.01,f),weight:800,wide:125,color:C.night,ls:-8})}
+    if(r>-.05){const s=cl((r-.45)/.16);text(g,'The map says',W/2,235,{size:86,weight:700,color:'#fff',alpha:span(r,0,.15)});if(s>0)text(g,'31 min',W/2,320+(1-out(s))*-60,{size:mix(520,250,out(s)),weight:800,wide:125,color:C.yellow,alpha:s,max:2000,ls:-6})}
+    const p=back(cl((t+.35)/.6),1),flip=Math.abs(Math.cos(Math.PI*cl((r+.05)/.3))),buzz=msgs.some(m=>!m[1]&&t>m[0]&&t<m[0]+.16)?Math.sin(t*150)*6:0
+    phone(g,W/2+buzz,mix(2300,mix(1370,1230,io(span(t,hide,hide+.4))),p),1340,g=>r>.1?map(g,t):chat(g,t),{r:.015*Math.sin(t*1.3),sx:Math.max(.02,flip)});g.restore()
+    end(g,t-last)},
+  sound(s){for(const l of[q,a,b,c,d,e])s.speak(l,l===a||l===b||l===c?{hp:260,lp:4200,room:.1}:{});for(const m of msgs)m[1]?s.pop(m[0],1.25,.35):s.pop(m[0],.8,.4)
+    const N=['D3','D3','A2','D3','F3','D3','A2','C3'];s.beat(0,d.at-.7,104,(t,i)=>{if(i%4===0)s.bass(t,N[(i/4)%8],.2,.36);if(i%8===4)s.rim(t,.22);if(i%4===2)s.shaker(t,.08);if([0,3,6,10,13].includes(i%16))s.pluck(t,['D5','F5','A5','G5','F5','E5'][(i*7)%6],.16,.1)})
+    for(const l of[b,c])for(let i=0;i<16;i++)s.tick(l.at-1.7+i*.04,.22,1+(i&1)*.2);for(const l of[a,b,c])for(let i=0;i<4;i++)s.key(l.at-.7+i*.16,.12)
+    s.riser(d.at-.75,.72,.22);s.whoosh(d.at-.05,.3,.4);s.boom(d.at+.5,1);s.brass(d.at+.5,['D2','A2','D3','F3'],1.1,.09)
+    s.beat(last+.5,seconds,104,(t,i)=>{if(i%4===0)s.kick(t,.6);if(i%8===4)s.clap(t,.26);if(i%2===0)s.hat(t,.06)});s.whoosh(last,.4,.3);s.thud(last+.54,.7);s.good(last+.62,.16);s.keys(last+.6,['D4','F#4','A4','D5'],2,.09)}}}

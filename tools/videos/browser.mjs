@@ -6,11 +6,11 @@ import {existsSync} from 'node:fs'
 import {join,extname,normalize} from 'node:path'
 import {tmpdir} from 'node:os'
 const KIND={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2','.ttf':'font/ttf','.wav':'audio/wav','.bin':'application/octet-stream'}
-/** places: {'/path/': 'folder'}; post: (name, bytes) => what to do with what a page sends. */
+/** places: {'/path/': 'folder', '/one.file': 'file' or a function that gives its contents}; post: (name, bytes) => what to do with what a page sends. */
 export const serve=async(places,post)=>{const s=createServer(async(q,a)=>{const u=new URL(q.url,'http://x')
   if(q.method==='POST'){const b=[];for await(const c of q)b.push(c);await post(decodeURIComponent(u.pathname.slice(1)),Buffer.concat(b),u.searchParams);a.end('ok');return}
-  const k=Object.keys(places).sort((a,b)=>b.length-a.length).find(k=>u.pathname.startsWith(k)),f=k&&join(places[k],normalize(decodeURIComponent(u.pathname.slice(k.length))||'index.html'))
-  try{const d=await readFile(f);a.writeHead(200,{'content-type':KIND[extname(f)]||'application/octet-stream','cache-control':'no-store'});a.end(d)}catch{a.writeHead(404);a.end()}})
+  const k=Object.keys(places).sort((a,b)=>b.length-a.length).find(k=>u.pathname.startsWith(k)),rest=k&&decodeURIComponent(u.pathname.slice(k.length)),f=k&&(typeof places[k]==='function'?places[k]:k.endsWith('/')?join(places[k],normalize(rest||'index.html')):places[k])
+  try{const d=typeof f==='function'?await f():await readFile(f);a.writeHead(200,{'content-type':KIND[extname(u.pathname)||'.html']||'application/octet-stream','cache-control':'no-store'});a.end(d)}catch{a.writeHead(404);a.end()}})
   await new Promise(r=>s.listen(0,'127.0.0.1',r));return{at:`http://127.0.0.1:${s.address().port}`,close:()=>s.close()}}
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 export const browser=async()=>{const dir=await mkdtemp(join(tmpdir(),'nt-video-')),exe=['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe','C:/Program Files/Google/Chrome/Application/chrome.exe','/usr/bin/google-chrome','/usr/bin/chromium'].find(existsSync)
