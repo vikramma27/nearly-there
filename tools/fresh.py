@@ -22,8 +22,16 @@ j = json.loads(get("https://vikramma27.github.io/nearly-there-app/live.json"))
 new = {}
 for k in TO:
     f = j["files"][k]
-    b = get(j["from"] + f["f"])
-    assert len(b) == f["n"] and hashlib.sha256(b).hexdigest() == f["sha"], f"{f['f']} is damaged"
+    for source in j["from"]:
+        try:
+            b = get(source + f["f"])
+        except OSError as e:
+            print(f"{source}: {e}")
+            continue
+        if len(b) == f["n"] and hashlib.sha256(b).hexdigest() == f["sha"]:
+            break
+    else:
+        raise SystemExit(f"{f['f']} cannot be fetched. Nothing changed.")
     new[k] = gzip.decompress(b) if k == "venues" else b
 # Only when all are here and whole. They belong together, because they come from the same map.
 for k, b in new.items():

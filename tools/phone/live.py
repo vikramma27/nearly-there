@@ -3,6 +3,7 @@ where they are published, and against a stand-in database, both on this computer
 
 usage: TRIAL=1 python3 live.py trial.apk pictures
 """
+import datetime
 import gzip
 import hashlib
 import http.server
@@ -80,7 +81,7 @@ def publish(at, places, name="live.json", damage=None, roads=None):
     files.clear()
     content = {"venues": ("json.gz", gzip.compress(json.dumps(places, ensure_ascii=False).encode())), "all": ("ntr", (ASSETS / "roads-all.ntr").read_bytes()), "main": ("ntr", (ASSETS / "roads-main.ntr").read_bytes()),
                "guide": ("ntr", (roads or ROADS)[0]), "index": ("idx", (roads or ROADS)[1])}
-    info = {"v": 1, "id": str(at), "at": at, "from": "http://10.0.2.2:5700/", "places": len(places), "files": {}}
+    info = {"v": 1, "id": str(at), "at": at, "from": ["http://10.0.2.2:5700/first/", "http://10.0.2.2:5700/"], "places": len(places), "files": {}}
     for k, (end, b) in content.items():
         f = f"{k}-{at}.{end}"
         info["files"][k] = {"f": f, "n": len(b), "sha": hashlib.sha256(b).hexdigest()}
@@ -100,7 +101,7 @@ def log(want, seconds=60):
 
 venues = json.loads((ASSETS / "venues.json").read_text("utf-8"))
 HOUR = 3_600_000
-now = int(time.time() * 1000)
+now = max(int(time.time() * 1000), int(datetime.datetime.fromisoformat((ASSETS / "map-date.txt").read_text().strip().replace("Z", "+00:00")).timestamp() * 1000) + 6 * HOUR)
 
 # Which squares belong to Chennai is read from the file itself: those with the most streets around the two people.
 raw = (ASSETS / "guide.ntr").read_bytes()
@@ -145,7 +146,8 @@ p.tap("Like Live " + first["n"])
 f.like({**{k: first[k] for k in ("id", "lat", "lon")}, "n": "Live " + first["n"]})
 p.see("It's settled")
 print("   ", log("newest roads for directions", 60), flush=True)
-parts = [n for n, part in asked if part]
+parts = [n for n, part in asked if part and not n.startswith("first/")]
+assert any(n.startswith("first/") for n, _ in asked), asked  # there is nothing, so the second source has to give it
 assert parts and all(n.startswith("guide-") for n in parts), asked
 assert not any(n.startswith("guide-") and not part for n, part in asked), "the whole road file was fetched"
 ok(f"settled: the changed squares of the way are fetched at once, {len(parts)} of {len(rows)}")

@@ -33,7 +33,7 @@ class Live(private val app: NearlyThere) {
     data class Stand(val places: Long, val roads: Long, val looked: Long = 0, val busy: Boolean = false, val reached: Boolean = true)
 
     private class Piece(val name: String, val size: Int, val sha: String)
-    private class News(val at: Long, val from: String, val files: Map<String, Piece>)
+    private class News(val at: Long, /** The same files lie in two places. The one that answered last comes first. */ @Volatile var from: List<String>, val files: Map<String, Piece>)
 
     private val dir = File(app.filesDir, "live").apply { mkdirs() }
     private val prefs = app.getSharedPreferences("live", 0)
@@ -68,15 +68,19 @@ class Live(private val app: NearlyThere) {
         _stand.update { it.copy(busy = true) }
         val t = System.nanoTime()
         try {
-            val n = try { read(get(PAGE)) } catch (e: Exception) { if (e is CancellationException) throw e; read(get(SPARE)) }
+            var why: Exception? = null
+            suspend fun from(url: String) = try { read(get(url)) } catch (e: Exception) { if (e is CancellationException) throw e; why = e; null }
+            // The second address is asked when the first gives nothing, or something that should have been renewed since.
+            val a = from(PAGE); val b = if (a == null || System.currentTimeMillis() - a.at > 5 * HOUR) from(SPARE) else null
+            val n = listOfNotNull(a, b).maxByOrNull { it.at } ?: throw why!!
             news = n
             val v = n.files.getValue("venues")
             if (n.at > _stand.value.places) {
                 if (v.sha != prefs.getString("sha", null) || !placesFile.exists()) {
-                    val b = GZIPInputStream(get(n.from + v.name, v.size, v.sha).inputStream()).use { it.readBytes() }
+                    val list = GZIPInputStream(get(n, v).inputStream()).use { it.readBytes() }
                     // A list that this app cannot read, or a strangely short one, is not taken over.
-                    if (app.data.parse(b.decodeToString()).size < 5_000) throw IOException("too few places")
-                    put(b, placesFile); prefs.edit(commit = true) { putString("sha", v.sha); putLong("places", n.at) }
+                    if (app.data.parse(list.decodeToString()).size < 5_000) throw IOException("too few places")
+                    put(list, placesFile); prefs.edit(commit = true) { putString("sha", v.sha); putLong("places", n.at) }
                     app.data.renew(true)
                 } else prefs.edit { putLong("places", n.at) }
                 _stand.update { it.copy(places = n.at) }
@@ -98,7 +102,7 @@ class Live(private val app: NearlyThere) {
         if (n.at - _stand.value.roads < if (metered) 44 * HOUR else 5 * HOUR) return@withLock
         val all = app.data.roomy; val f = n.files.getValue(if (all) "all" else "main")
         try {
-            put(get(n.from + f.name, f.size, f.sha, 60_000), roadsFile); prefs.edit(commit = true) { putLong("roads", n.at); putBoolean("all", all) }
+            put(get(n, f, 60_000), roadsFile); prefs.edit(commit = true) { putLong("roads", n.at); putBoolean("all", all) }
             _stand.update { it.copy(roads = n.at) }; app.data.renew(false); Log.i("NearlyThere", "newest roads are here, ${f.size / 1_000_000} MB")
         } catch (e: Exception) { if (e is CancellationException) throw e; Log.w("NearlyThere", "no newer roads: $e") }
     }
@@ -113,9 +117,9 @@ class Live(private val app: NearlyThere) {
         val n = news?.takeIf { it.at > maxOf(own, savedAt) }
         if (n != null) try {
             return@withContext withTimeout(12_000) {
-                val i = n.files.getValue("index"); val b = get(n.from + i.name, i.size, i.sha); val file = NetFile.live(b, ::kept); val g = n.files.getValue("guide")
+                val i = n.files.getValue("index"); val b = get(n, i); val file = NetFile.live(b, ::kept); val g = n.files.getValue("guide")
                 val four = Semaphore(4); val miss = file.needed(spots).filter { !has(base, it) }
-                coroutineScope { for (q in miss) launch { four.withPermit { val x = get(n.from + g.name, q.packed, from = q.offset); if (NetFile.sum(x) != q.sum) throw IOException("damaged square"); put(x, square(q)) } } }
+                coroutineScope { for (q in miss) launch { four.withPermit { val x = any(n) { s -> get(s + g.name, q.packed, from = q.offset).also { if (NetFile.sum(it) != q.sum) throw IOException("damaged square") } }; put(x, square(q)) } } }
                 val net = withContext(Dispatchers.Default) { file.around(spots, origin) }
                 put(b, saved); prefs.edit { putLong("index", n.at) }; tidy()
                 Log.i("NearlyThere", "newest roads for directions: ${miss.size} squares, ${miss.sumOf { it.packed } / 1000} KB in ${(System.nanoTime() - t) / 1_000_000} ms"); net to n.at
@@ -145,16 +149,26 @@ class Live(private val app: NearlyThere) {
         val o = JSONObject(b.decodeToString())
         // A later app may need other files. This one then stays with what it has.
         if (o.getInt("v") != 1) throw IOException("made for a newer app")
-        val f = o.getJSONObject("files"); val from = if (BuildConfig.TRIAL) TRIAL else o.getString("from")
-        if (!BuildConfig.TRIAL && !from.startsWith("https://github.com/vikramma27/nearly-there-app/")) throw IOException("unknown source")
+        val f = o.getJSONObject("files"); val from = o.getJSONArray("from").let { a -> List(a.length()) { a.getString(it) } }
+        if (from.isEmpty() || !BuildConfig.TRIAL && from.any { s -> OURS.none { s.startsWith(it) } }) throw IOException("unknown source")
         return News(o.getLong("at"), from, f.keys().asSequence().associateWith { k -> f.getJSONObject(k).let { Piece(it.getString("f"), it.getInt("n"), it.getString("sha")) } })
+    }
+
+    private suspend fun get(n: News, p: Piece, slow: Int = 15_000): ByteArray = any(n) { get(it + p.name, p.size, p.sha, slow) }
+
+    /** Tries every source until one gives something whole. Some networks in India do not reach all servers of GitHub. */
+    private suspend fun <T> any(n: News, work: suspend (String) -> T): T {
+        var last: Exception? = null
+        for (s in n.from) try { return work(s).also { if (n.from.first() != s) n.from = listOf(s) + (n.from - s) } } catch (e: Exception) { currentCoroutineContext().ensureActive(); Log.w("NearlyThere", "another source, because $e"); last = e }
+        throw last!!
     }
 
     /** Fetches a file, or the [size] bytes of it that begin at [from]. */
     private suspend fun get(url: String, size: Int = 0, sha: String? = null, slow: Int = 15_000, from: Int = -1): ByteArray = runInterruptible {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
-            c.connectTimeout = 6_000; c.readTimeout = slow; c.useCaches = false; c.setRequestProperty("User-Agent", "NearlyThere")
+            // For each address of the server. When one does not answer, the next is tried.
+            c.connectTimeout = 3_000; c.readTimeout = slow; c.useCaches = false; c.setRequestProperty("User-Agent", "NearlyThere")
             // Otherwise the size would be that of a packed answer.
             c.setRequestProperty("Accept-Encoding", "identity")
             if (from >= 0) c.setRequestProperty("Range", "bytes=$from-${from + size - 1}")
@@ -169,6 +183,7 @@ class Live(private val app: NearlyThere) {
 
     private companion object {
         const val OFTEN = 600_000L; const val HOUR = 3_600_000L; const val TRIAL = "http://10.0.2.2:5700/"
+        val OURS = listOf("https://vikramma27.github.io/nearly-there-app/", "https://github.com/vikramma27/nearly-there-app/")
         val PAGE = if (BuildConfig.TRIAL) TRIAL + "live.json" else "https://vikramma27.github.io/nearly-there-app/live.json"
         val SPARE = if (BuildConfig.TRIAL) TRIAL + "spare.json" else "https://github.com/vikramma27/nearly-there-app/releases/download/live/live.json"
     }

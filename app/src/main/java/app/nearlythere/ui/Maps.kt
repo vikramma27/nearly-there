@@ -71,6 +71,7 @@ internal fun badge(c: Context, p: Pin): Bitmap {
 /**
  * A name on a map. The phone draws it itself, in the letters of the app, and the map gets it as a picture. So Tamil letters join as they should, names need no network,
  * and they look the same on every phone. What comes before the bar says what the name belongs to.
+ * In both styles the opacity of pictures depends on the feature, although it is always 1: a fixed one makes the map library paint them white.
  */
 internal fun label(c: Context, id: String): Bitmap {
     val d = c.resources.displayMetrics.density; val look = id[0]; val text = id.drop(2).trim()
