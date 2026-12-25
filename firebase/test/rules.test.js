@@ -7,7 +7,7 @@ import { ref, get, set, update, remove, serverTimestamp } from "firebase/databas
 const M = "abcdefghij0123456789", CODE = "ABCD2345", HOUR = 3600e3;
 const cafe = { n: "Cafe", lat: 13.082680, lon: 80.270718 }, park = { n: "Park", lat: 13.05, lon: 80.25 };
 let env, host, guest, thief, nobody;
-const at = (db, p) => ref(db, p);
+const at = (db, p) => p ? ref(db, p) : ref(db);
 const person = (name, x = {}) => ({ name, device: `device-${name}`, mode: "TWO_WHEELER", ...x });
 /** Puts a state in place without rules. */
 const given = (x = {}, live) => env.withSecurityRulesDisabled(async c => {
