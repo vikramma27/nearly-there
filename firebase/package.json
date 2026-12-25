@@ -1,0 +1,5 @@
+{
+  "name": "nearly-there-rules", "private": true, "type": "module",
+  "scripts": { "test": "firebase emulators:exec --only database --project demo-nearlythere \"node --test --test-concurrency=1 test/\"" },
+  "devDependencies": { "@firebase/rules-unit-testing": "^5.0.0", "firebase": "^12.0.0", "firebase-tools": "^15.0.0" }
+}

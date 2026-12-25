@@ -137,10 +137,11 @@ class Roads private constructor(
         private const val NO_BACK = 16; private const val NO_MOTOR = 32; private const val NO_FOOT = 64; private const val FAR_END = 128
         const val WALK = 1.3 // metres a second
 
-        // km/h by class: motorway, trunk, primary, secondary, tertiary, unclassified, residential, living street, then unused ones
-        private val CAR = floatArrayOf(80f, 52f, 40f, 34f, 30f, 26f, 18f, 10f, 10f, 10f, 5f)
-        private val BIKE = floatArrayOf(0f, 46f, 38f, 34f, 31f, 28f, 20f, 12f, 12f, 12f, 5f)
-        private const val CAR_JUNCTION = 3.0f; private const val BIKE_JUNCTION = 2.0f
+        // km/h on a free stretch, by class: motorway, trunk, primary, secondary, tertiary, unclassified, residential, living street, then unused ones.
+        // The wait at every junction does the rest: in a city there is one every 100 m, on a highway far fewer, so the same road is slow in town and fast outside.
+        private val CAR = floatArrayOf(92f, 80f, 58f, 46f, 38f, 30f, 20f, 10f, 10f, 10f, 5f)
+        private val BIKE = floatArrayOf(0f, 62f, 52f, 44f, 38f, 31f, 21f, 12f, 12f, 12f, 5f)
+        private const val CAR_JUNCTION = 5.0f; private const val BIKE_JUNCTION = 3.2f
 
         private fun usable(r: Int, mode: Mode) = when (mode) {
             Mode.WALK -> r and NO_FOOT == 0
