@@ -54,7 +54,7 @@ Firebase project: `nearly-there-app`, Realtime Database in Singapore, guest and 
 
 | ID | What | Built | Tested |
 |---|---|---|---|
-| N1 | Road file with every street, heights, names, one-way roads, forbidden turns | yes | [engine](https://github.com/vikramma27/nearly-there/actions/runs/51804726495): all of Tamil Nadu read, damaged files refused |
+| N1 | Road file with every street, heights, names, one-way roads, forbidden turns | yes | [engine](https://github.com/vikramma27/nearly-there/actions/runs/51804726495): the roads around the five cities read (574,000), damaged files refused |
 | N2 | The way as signs; "up or below" at every flyover and underpass fork | yes | [engine](https://github.com/vikramma27/nearly-there/actions/runs/51804726495): 437 of 444 real flyover forks in five cities say it right, 0 say the opposite. The other 7 are side streets that leave a main road; 8 more forks are not in the road file |
 | N3 | Following the drive, noticing a wrong road, new way at once, without false alarms | yes | [engine](https://github.com/vikramma27/nearly-there/actions/runs/51804726495): 239 km played back with 5 to 15 m of error, 3 needless "new way"; a new way takes under 0.2 s on the test computer. On a phone: no |
 | N4 | Telling the flyover from the road below by air pressure; silence while unsure | yes | [engine](https://github.com/vikramma27/nearly-there/actions/runs/51804726495): level right 3,178 of 3,178 times with simulated air pressure. With a real sensor: owner |
