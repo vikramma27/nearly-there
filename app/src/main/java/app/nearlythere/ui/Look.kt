@@ -25,9 +25,10 @@ private val light = lightColorScheme(
     primary = Ink.night, onPrimary = Ink.yellow, secondary = Color(0xFF14724D), onSecondary = Color.White, background = Ink.paper, onBackground = Ink.night,
     surface = Ink.paper, onSurface = Ink.night, surfaceVariant = Ink.sand, onSurfaceVariant = Color(0xFF4A476E), error = Color(0xFFB3261E), onError = Color.White, outline = Color(0xFF77748F),
 )
-private val dark = darkColorScheme(
+/** Also for the screens that are dark in every theme, because a map of the night city belongs to them. */
+val night = darkColorScheme(
     primary = Ink.yellow, onPrimary = Ink.night, secondary = Color(0xFF6FD6AA), onSecondary = Ink.night, background = Ink.night, onBackground = Color.White,
-    surface = Ink.night, onSurface = Color.White, surfaceVariant = Ink.dusk, onSurfaceVariant = Color(0xFFCFCDEB), error = Color(0xFFFFB4A8), onError = Color(0xFF5F0D05), outline = Color(0xFF9C99BF),
+    surface = Color(0xFF1F1C4C), onSurface = Color.White, surfaceVariant = Color(0xFF302C6B), onSurfaceVariant = Color(0xFFCFCDEB), error = Color(0xFFFFB4A8), onError = Color(0xFF5F0D05), outline = Color(0xFF9C99BF),
 )
 
 @OptIn(ExperimentalTextApi::class)
@@ -43,4 +44,4 @@ private val styles = Typography(
 )
 
 @Composable
-fun Look(content: @Composable () -> Unit) = MaterialTheme(if (isSystemInDarkTheme()) dark else light, typography = styles, content = content)
+fun Look(content: @Composable () -> Unit) = MaterialTheme(if (isSystemInDarkTheme()) night else light, typography = styles, content = content)

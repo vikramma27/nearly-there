@@ -1,25 +1,18 @@
 package app.nearlythere.ui
 
 import androidx.activity.compose.LocalActivity
-import android.app.Activity
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -32,28 +25,26 @@ import app.nearlythere.NearlyThere
 import app.nearlythere.R
 
 @Composable
-fun Welcome(nt: NearlyThere, invited: Boolean) = Page {
-    val a = LocalActivity.current!!; val doing = rememberDoing()
+fun Welcome(nt: NearlyThere, invited: Boolean) {
+    val a = LocalActivity.current!!; val doing = rememberDoing(); val stage = LocalStage.current
     val tamil = LocalContext.current.resources.configuration.locales[0].language == "ta"
     var name by rememberSaveable { mutableStateOf("") }
     var adult by rememberSaveable { mutableStateOf(false) }
     var tried by rememberSaveable { mutableStateOf(false) }
     val nameOk = Me.tidy(name).isNotEmpty()
     fun go() { tried = true; if (nameOk && adult) nt.me.start(name) }
+    // The first letter of the name lights up on the yellow dot while it is being typed.
+    val letter = if (nameOk) firstLetter(name) else ""
+    LaunchedEffect(letter) { stage.show(Shot(Act.MEETING, letter)) }
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Image(painterResource(R.drawable.ic_mark), null, Modifier.size(88.dp).clip(RoundedCornerShape(24.dp)).background(Ink.yellow).scale(1.5f))
-        Spacer(Modifier.weight(1f))
-        TextButton({ if (Me.speak(a, if (tamil) "en" else "ta")) a.recreate() }, Modifier.heightIn(min = 48.dp)) { Text(if (tamil) "English" else "தமிழ்", style = MaterialTheme.typography.labelLarge) }
-    }
-    Spacer(Modifier.height(20.dp))
-    Text(stringResource(R.string.app_name), Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall)
-    Text(stringResource(R.string.welcome_line), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Page(open = 0.5f, top = {
+        TextButton({ if (Me.speak(a, if (tamil) "en" else "ta")) a.recreate() }, Modifier.heightIn(min = 48.dp), colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text(if (tamil) "English" else "தமிழ்", style = type.labelLarge) }
+    }, over = {
+        Text(stringResource(R.string.app_name), Modifier.semantics { heading() }, style = type.displaySmall, color = Ink.yellow)
+        Text(stringResource(R.string.welcome_line), style = type.titleMedium)
+    }) {
+    Surface(shape = Bubble, color = colours.surfaceVariant) { Text(stringResource(R.string.welcome_joke), Modifier.padding(16.dp, 12.dp), style = type.bodyLarge) }
     Spacer(Modifier.height(16.dp))
-    Surface(shape = RoundedCornerShape(16.dp, 16.dp, 16.dp, 4.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-        Text(stringResource(R.string.welcome_joke), Modifier.padding(16.dp, 12.dp), style = MaterialTheme.typography.bodyLarge)
-    }
-    Spacer(Modifier.height(20.dp))
     if (invited) Note(stringResource(R.string.invited_note), pic = R.drawable.i_pin, strong = true)
     OutlinedTextField(
         name, { if (it.length <= 200) name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.name_label)) }, singleLine = true, shape = RoundedCornerShape(16.dp),
@@ -72,4 +63,5 @@ fun Welcome(nt: NearlyThere, invited: Boolean) = Page {
     }
     Spacer(Modifier.height(16.dp))
     Text(stringResource(R.string.privacy_line), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
 }

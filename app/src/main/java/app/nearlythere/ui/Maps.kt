@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -15,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -31,11 +34,15 @@ import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
 data class Pin(val spot: Spot, val kind: Kind, val letter: String = "", val faded: Boolean = false) { enum class Kind { ME, FRIEND, PLACE } }
@@ -66,15 +73,17 @@ fun firstLetter(name: String): String {
     return t.substring(0, i.next().coerceIn(1, t.length)).uppercase()
 }
 
-private class Held { var map: MapLibreMap? = null; var framed = false }
+private class Held { var map: MapLibreMap? = null; var framed = false; val shown = HashMap<Pin.Kind, Spot>() }
+
+private fun between(a: Spot, b: Spot, t: Float) = Spot(a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t)
 
 /**
  * The map. Everything on it is also written as text elsewhere on the screen, so nobody depends on seeing it.
  * With [onMove] it is a picker: the middle of the map is the chosen spot.
  */
 @Composable
-fun MapBox(modifier: Modifier, description: String, pins: List<Pin>, centre: Spot, zoom: Double = 12.0, jump: Int = 0, onMove: ((Spot) -> Unit)? = null) {
-    val c = LocalContext.current; val dark = isSystemInDarkTheme()
+fun MapBox(modifier: Modifier, description: String, pins: List<Pin>, centre: Spot, zoom: Double = 12.0, jump: Int = 0, mine: List<Spot> = emptyList(), theirs: List<Spot> = emptyList(), foot: Dp = 0.dp, onMove: ((Spot) -> Unit)? = null) {
+    val c = LocalContext.current; val dark = isSystemInDarkTheme() || onMove != null; val moving = rememberMoving()
     var broken by remember { mutableStateOf(false) }
     val held = remember { Held() }
     var ready by remember { mutableStateOf(false) }
@@ -91,6 +100,9 @@ fun MapBox(modifier: Modifier, description: String, pins: List<Pin>, centre: Spo
                 held.map = m
                 m.moveCamera(CameraUpdateFactory.newLatLngZoom(centre.latLng(), zoom))
                 m.setMaxZoomPreference(18.0)
+                // The map's makers must stay readable above the sheet.
+                val f = (foot.value * c.resources.displayMetrics.density).toInt(); val e = (8 * c.resources.displayMetrics.density).toInt()
+                m.uiSettings.setLogoMargins(e, 0, 0, f + e); m.uiSettings.setAttributionMargins(e + (92 * c.resources.displayMetrics.density).toInt(), 0, 0, f + e)
                 m.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/" + if (dark) "dark" else "positron")) { ready = true; broken = false }
                 m.addOnCameraIdleListener { m.cameraPosition.target?.let { moved?.invoke(it.spot()) } }
             }
@@ -108,20 +120,44 @@ fun MapBox(modifier: Modifier, description: String, pins: List<Pin>, centre: Spo
         }
     }
     LaunchedEffect(centre, jump) { if (onMove != null) held.map?.animateCamera(CameraUpdateFactory.newLatLngZoom(centre.latLng(), zoom)) }
+    LaunchedEffect(mine, theirs, ready) {
+        val st = held.map?.style?.takeIf { it.isFullyLoaded || ready } ?: return@LaunchedEffect
+        for ((id, way, colour) in listOf(Triple("theirs", theirs, "#E8452C"), Triple("mine", mine, "#FFC93C"))) {
+            val line = FeatureCollection.fromFeatures(if (way.size < 2) emptyList() else listOf(Feature.fromGeometry(LineString.fromLngLats(way.map { Point.fromLngLat(it.lon, it.lat) }))))
+            val old = st.getSourceAs<GeoJsonSource>(id)
+            if (old != null) { old.setGeoJson(line); continue }
+            st.addSource(GeoJsonSource(id, line))
+            fun layer(name: String, width: Float, ink: String, strength: Float, blur: Float) = LineLayer(name, id).withProperties(PropertyFactory.lineColor(ink), PropertyFactory.lineWidth(width), PropertyFactory.lineOpacity(strength), PropertyFactory.lineBlur(blur), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND))
+            for (l in listOf(if (dark) layer("$id-glow", 16f, colour, .3f, 8f) else layer("$id-edge", 9f, "#17153B", .9f, 0f), layer("$id-line", 5f, colour, 1f, 0f))) if (st.getLayer("pins") != null) st.addLayerBelow(l, if (st.getLayer("ping") != null) "ping" else "pins") else st.addLayer(l)
+        }
+    }
     LaunchedEffect(pins, ready) {
         val m = held.map ?: return@LaunchedEffect; val s = m.style?.takeIf { it.isFullyLoaded || ready } ?: return@LaunchedEffect
         for (p in pins) if (s.getImage(key(p)) == null) s.addImage(key(p), badge(c, p))
-        val all = FeatureCollection.fromFeatures(pins.map { p -> Feature.fromGeometry(Point.fromLngLat(p.spot.lon, p.spot.lat)).apply { addStringProperty("look", key(p)); addNumberProperty("strength", if (p.faded) 0.45 else 1.0) } })
-        val old = s.getSourceAs<GeoJsonSource>("pins")
-        if (old != null) old.setGeoJson(all) else {
-            s.addSource(GeoJsonSource("pins", all))
-            s.addLayer(SymbolLayer("pins", "pins").withProperties(PropertyFactory.iconImage(Expression.get("look")), PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true), PropertyFactory.iconOpacity(Expression.get("strength"))))
+        val from = HashMap(held.shown)
+        fun show(t: Float) {
+            // Pins glide to a fresh position like the people themselves. After a gap they jump: nobody knows the way in between.
+            val at = pins.map { p -> val f = from[p.kind]; p to if (f == null || app.nearlythere.engine.metres(f, p.spot) > 3_000) p.spot else between(f, p.spot, t) }
+            for ((p, spot) in at) held.shown[p.kind] = spot
+            val all = FeatureCollection.fromFeatures(at.map { (p, spot) -> Feature.fromGeometry(Point.fromLngLat(spot.lon, spot.lat)).apply { addStringProperty("look", key(p)); addNumberProperty("strength", if (p.faded) 0.45 else 1.0); addNumberProperty("live", if (p.kind != Pin.Kind.PLACE && !p.faded) 1 else 0) } })
+            val old = s.getSourceAs<GeoJsonSource>("pins")
+            if (old != null) old.setGeoJson(all) else {
+                s.addSource(GeoJsonSource("pins", all))
+                s.addLayer(CircleLayer("ping", "pins").withFilter(Expression.eq(Expression.get("live"), 1)).withProperties(PropertyFactory.circleColor("#FFC93C"), PropertyFactory.circleOpacity(0f)))
+                s.addLayer(SymbolLayer("pins", "pins").withProperties(PropertyFactory.iconImage(Expression.get("look")), PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true), PropertyFactory.iconOpacity(Expression.get("strength"))))
+            }
         }
+        val first = s.getSource("pins") == null
+        show(if (first || !moving) 1f else 0f)
         // Shows everyone once, then leaves the map to the person's fingers.
         if (onMove == null && !held.framed && pins.size > 1) {
             held.framed = true
             val far = pins.any { app.nearlythere.engine.metres(it.spot, pins[0].spot) > 100 }
-            if (far) view.post { runCatching { m.moveCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(pins.map { it.spot.latLng() }).build(), (56 * c.resources.displayMetrics.density).toInt())) } }
+            val e = (52 * c.resources.displayMetrics.density).toInt(); val f = (foot.value * c.resources.displayMetrics.density).toInt()
+            if (far) view.post { runCatching { val u = CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(pins.map { it.spot.latLng() }).build(), e, e, e, e + f); if (moving) m.animateCamera(u, 1_600) else m.moveCamera(u) } }
+        }
+        if (moving) animate(0f, 1f, animationSpec = tween(1_300)) { t, _ ->
+            if (m.style === s) { if (!first) show(t); s.getLayer("ping")?.setProperties(PropertyFactory.circleRadius(16f + 30f * t), PropertyFactory.circleOpacity(.4f * (1 - t))) }
         }
     }
     Box(modifier.semantics { contentDescription = description }) {

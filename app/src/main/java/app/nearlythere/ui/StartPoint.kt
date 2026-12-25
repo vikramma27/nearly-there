@@ -10,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -68,14 +69,14 @@ fun StartPoint(nt: NearlyThere, mode: Mode, onMode: (Mode) -> Unit, start: Start
 /** A map with a pin in the middle. Known places can be typed instead, which also works without seeing the map. */
 @Composable
 fun Picker(nt: NearlyThere, title: String, first: Spot?, onBack: () -> Unit, onDone: (Spot) -> Unit) {
-    BackHandler(onBack = onBack)
+    BackHandler(onBack = onBack); Cover()
     var centre by remember { mutableStateOf(first ?: CITIES[0].second) }
     var chosen by remember { mutableStateOf(centre) }
     var query by remember { mutableStateOf("") }; var jump by remember { mutableIntStateOf(0) }
     fun go(s: Spot) { centre = s; chosen = s; query = ""; jump++ }
     val venues by produceState(emptyList<Venue>()) { value = nt.data.venues.await() }
     val found by produceState(emptyList<Venue>(), query, venues) { delay(200); value = if (query.isBlank()) emptyList() else withContext(Dispatchers.Default) { Search.find(query, venues, chosen, 5) } }
-    Surface(Modifier.fillMaxSize(), color = colours.background) {
+    Surface(Modifier.fillMaxSize(), color = Ink.night, contentColor = androidx.compose.ui.graphics.Color.White) { MaterialTheme(night) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.material3.IconButton(onBack, Modifier.size(48.dp)) { Pic(R.drawable.i_back, stringResource(R.string.back)) }
@@ -89,5 +90,5 @@ fun Picker(nt: NearlyThere, title: String, first: Spot?, onBack: () -> Unit, onD
             MapBox(Modifier.fillMaxWidth().weight(1f).heightIn(min = 160.dp), stringResource(R.string.map_pick), emptyList(), centre, 13.0, jump) { chosen = it }
             Box(Modifier.padding(16.dp)) { Big(stringResource(R.string.use_this_spot), pic = R.drawable.i_check) { onDone(chosen) } }
         }
-    }
+    } }
 }

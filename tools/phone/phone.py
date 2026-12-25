@@ -60,8 +60,8 @@ class Phone:
 
     def swipe(self, up=True):
         w, h = self.size
-        a, b = (0.72, 0.36) if up else (0.36, 0.82)
-        # At the edge, so that a map in the middle does not take the finger.
+        a, b = (0.90, 0.60) if up else (0.62, 0.92)
+        # Low on the screen, because during a trip the upper half is a map that keeps the finger.
         self.sh(f"input swipe {int(w * .02)} {int(h * a)} {int(w * .02)} {int(h * b)} 260")
         time.sleep(0.4)
 
@@ -77,7 +77,7 @@ class Phone:
             if scroll:
                 before = [w for x in ns for w in self.words(x)]
                 for up in (True, False):
-                    for _ in range(9):
+                    for _ in range(12):
                         self.swipe(up)
                         ns = self.nodes()
                         n = self._match(ns, want)

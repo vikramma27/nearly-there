@@ -1,6 +1,7 @@
 package app.nearlythere.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -23,10 +24,11 @@ fun App(nt: NearlyThere) {
     val bar = remember { SnackbarHostState() }; val scope = rememberCoroutineScope(); val c = LocalContext.current
     val say: (String) -> Unit = remember { { t -> scope.launch { bar.currentSnackbarData?.dismiss(); bar.showSnackbar(t, duration = SnackbarDuration.Long) } } }
     LaunchedEffect(c) { nt.session.said.collect { s -> launch { bar.showSnackbar(Notices.text(c, s), duration = SnackbarDuration.Long) } } }
-    CompositionLocalProvider(LocalSay provides say) {
+    val stage = remember { Stage() }
+    CompositionLocalProvider(LocalSay provides say, LocalStage provides stage) {
         Box(Modifier.fillMaxSize()) {
-            val n = name
-            if (n == null) Welcome(nt, invited != null) else Rooms(nt, n)
+            StageBox(stage, Modifier.fillMaxSize())
+            AnimatedContent(name, Modifier.fillMaxSize(), { turn() }, contentKey = { it == null }, label = "start") { n -> if (n == null) Welcome(nt, invited != null) else Rooms(nt, n) }
             SnackbarHost(bar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
         }
     }
@@ -48,12 +50,14 @@ private fun Rooms(nt: NearlyThere, name: String) {
     }
     fun back() { room = if (room == Room.PRIVACY) Room.SETTINGS else Room.HOME }
     BackHandler(room != Room.HOME) { back() }
-    when (room) {
+    val stage = LocalStage.current
+    LaunchedEffect(room, name) { if (room != Room.MEETUP) stage.show(Shot(if (room == Room.SETTINGS || room == Room.PRIVACY) Act.QUIET else Act.ALONE, firstLetter(name))) }
+    AnimatedContent(room, Modifier.fillMaxSize(), { turn() }, label = "room") { r -> when (r) {
         Room.HOME -> Home(nt, name) { if (it == Room.JOIN) code = null; room = it }
         Room.CREATE -> Create(nt, ::back) { room = Room.MEETUP }
         Room.JOIN -> key(code) { Join(nt, code, ::back) { room = Room.MEETUP } }
         Room.MEETUP -> Meeting(nt, ::back)
         Room.SETTINGS -> Settings(nt, ::back) { room = Room.PRIVACY }
         Room.PRIVACY -> Privacy(::back)
-    }
+    } }
 }

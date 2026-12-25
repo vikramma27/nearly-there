@@ -46,15 +46,12 @@ fun VenueLine(v: Venue, onTap: () -> Unit) = Row(Modifier.fillMaxWidth().heightI
 }
 
 @Composable
-fun Home(nt: NearlyThere, name: String, go: (Room) -> Unit) = Page(top = {}) {
+fun Home(nt: NearlyThere, name: String, go: (Room) -> Unit) = Page(open = 0.5f, top = {
+    IconButton({ go(Room.SETTINGS) }, Modifier.size(48.dp)) { Pic(R.drawable.i_settings, stringResource(R.string.settings)) }
+}, over = { Text(stringResource(R.string.hello, name), Modifier.semantics { heading() }, style = type.displaySmall) }) {
     val state by nt.session.state.collectAsState(); val past by nt.me.past.collectAsState(); val stars by nt.me.favourites.collectAsState()
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.hello, name), Modifier.weight(1f).semantics { heading() }, style = type.headlineMedium)
-        IconButton({ go(Room.SETTINGS) }, Modifier.size(48.dp)) { Pic(R.drawable.i_settings, stringResource(R.string.settings)) }
-    }
-    Gap(20)
     val s = state
-    if (s !is Session.State.None) Surface({ go(Room.MEETUP) }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Ink.yellow, contentColor = Ink.night) {
+    if (s !is Session.State.None) Surface({ go(Room.MEETUP) }, Modifier.fillMaxWidth(), shape = Bubble, color = Ink.yellow, contentColor = Ink.night) {
         Column(Modifier.padding(20.dp)) {
             Text(stringResource(R.string.open_meetup), style = type.titleLarge)
             Text((s as? Session.State.Open)?.let { o -> o.m.venue?.name ?: o.friend?.let { stringResource(R.string.with_friend, it.name) } ?: stringResource(R.string.waiting_friend) } ?: "", style = type.bodyLarge)
@@ -89,7 +86,7 @@ fun Create(nt: NearlyThere, back: () -> Unit, done: () -> Unit) {
     var time by rememberSaveable { mutableStateOf(0) }
     var picking by rememberSaveable { mutableStateOf(false) }; var tried by rememberSaveable { mutableStateOf(false) }
     if (picking) return Picker(nt, stringResource(R.string.pick_start), start?.spot, { picking = false }) { start = Start(it, false); picking = false }
-    Page(stringResource(R.string.start_meetup), back) {
+    Page(stringResource(R.string.start_meetup), back, open = 0.2f) {
         StartPoint(nt, mode, { mode = it }, start, { start = it }) { picking = true }
         Head(stringResource(R.string.what_kind))
         Chips(Category.entries, { it in wanted }, { stringResource(word(it)) }, ::pic) { wanted = if (it in wanted) wanted - it else wanted + it }
@@ -114,7 +111,7 @@ fun Join(nt: NearlyThere, first: String?, back: () -> Unit, done: () -> Unit) {
     val doing = remember { Doing(scope) { error = troubleText(it) } }
     fun go() { val c = Invite.find(text); if (c == null) error = R.string.code_wrong else { error = null; doing { if (nt.session.join(c)) say(own); done() } } }
     LaunchedEffect(first) { if (first != null) go() }
-    Page(stringResource(R.string.join_title), back) {
+    Page(stringResource(R.string.join_title), back, open = 0.32f) {
         Text(stringResource(R.string.join_text), style = type.bodyLarge); Gap()
         Field(text, stringResource(R.string.code_label), code = true, error = error?.let { stringResource(it) }, onDone = ::go) { text = it; error = null }
         Gap(12)

@@ -12,6 +12,9 @@ import android.os.Build
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -20,7 +23,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -35,32 +40,101 @@ import kotlinx.coroutines.withContext
 
 private fun Venue.place() = Meetup.Place(id, name, spot)
 
+private enum class Step { NONE, OPENING, OVER, OTHER_PHONE, START, PIN, WAITING, PLACES, SETTLED, TRIP }
+/** A step keeps what it was drawn from, so that it can still be seen correctly while the next one comes in. */
+private data class Moment(val step: Step, val s: Session.State, val preview: Spot?)
+/** The places that glow in the picture while the two choose. */
+private data class Lit(val best: Spot, val near: List<Spot>)
+
 @Composable
 fun Meeting(nt: NearlyThere, back: () -> Unit) {
-    when (val s = nt.session.state.collectAsState().value) {
-        is Session.State.None -> LaunchedEffect(Unit) { back() }
-        is Session.State.Opening -> Page(stringResource(R.string.open_meetup), back) { LineNote(nt); Gap(24); CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally)); Gap(12); Text(stringResource(R.string.opening), Modifier.align(Alignment.CenterHorizontally), style = type.bodyLarge); Gap(24); Leave(nt, false) }
-        is Session.State.Over -> Over(nt, s)
-        is Session.State.Open -> Open(nt, s, back)
+    val s by nt.session.state.collectAsState(); val open = s as? Session.State.Open
+    var guess by rememberSaveable { mutableStateOf<List<Double>?>(null) }; var pinning by rememberSaveable { mutableStateOf(false) }
+    var lit by remember { mutableStateOf<Lit?>(null) }
+    LaunchedEffect(open == null) { if (open == null) { guess = null; pinning = false; lit = null } }
+    val preview = guess?.let { Spot(it[0], it[1]) }
+    val step = when (val x = s) {
+        is Session.State.None -> Step.NONE; is Session.State.Opening -> Step.OPENING; is Session.State.Over -> Step.OVER
+        is Session.State.Open -> { val mine = x.mine; when {
+            mine != null && mine.device != nt.me.device -> Step.OTHER_PHONE
+            x.m.venue != null && mine != null -> if (mine.trip != null) Step.TRIP else Step.SETTLED
+            mine?.start == null -> Step.START
+            pinning -> Step.PIN
+            x.friend?.start == null && preview == null -> Step.WAITING
+            else -> Step.PLACES
+        } }
+    }
+    Direct(nt, step, s, preview, lit)
+    AnimatedContent(Moment(step, s, preview), Modifier.fillMaxSize(), { turn() }, contentKey = { it.step }, label = "step") { now ->
+        val x = now.s
+        if (x is Session.State.Open) {
+            val title = x.friend?.let { stringResource(R.string.with_friend, it.name) } ?: stringResource(R.string.open_meetup)
+            when (now.step) {
+                Step.OTHER_PHONE -> Page(title, back, open = 0.3f) { val doing = rememberDoing(); Note(stringResource(R.string.other_phone)); Gap(); Big(stringResource(R.string.use_this_phone), busy = doing.busy) { doing { nt.session.useThisPhone() } }; Gap(); Leave(nt, x.host) }
+                Step.TRIP -> Trip(nt, x, title, back)
+                Step.SETTLED -> Settled(nt, x, title, back)
+                Step.START -> MyStart(nt, x, title, back)
+                Step.PIN -> Picker(nt, stringResource(R.string.pin_friend), x.mine?.start, { pinning = false }) { guess = listOf(it.lat, it.lon); pinning = false }
+                Step.WAITING -> Waiting(nt, x, title, back) { pinning = true }
+                else -> Places(nt, x, title, now.preview, { lit = it }, back)
+            }
+        } else when (x) {
+            is Session.State.Over -> Over(nt, x)
+            is Session.State.Opening -> Page(stringResource(R.string.open_meetup), back, open = 0.4f) { LineNote(nt); Gap(24); CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally)); Gap(12); Text(stringResource(R.string.opening), Modifier.align(Alignment.CenterHorizontally), style = type.bodyLarge); Gap(24); Leave(nt, false) }
+            else -> LaunchedEffect(Unit) { back() }
+        }
+    }
+}
+
+private data class Ways(val to: Spot, val a: List<Spot>, val b: List<Spot>)
+
+/** Tells the picture behind the screens how this meetup stands: with the real roads between these two people, once they are known. */
+@Composable
+private fun Direct(nt: NearlyThere, step: Step, s: Session.State, preview: Spot?, lit: Lit?) {
+    val stage = LocalStage.current; val o = s as? Session.State.Open
+    val a = o?.mine?.start; val b = o?.friend?.start ?: preview
+    val modeA = o?.mine?.mode ?: Mode.TWO_WHEELER; val modeB = o?.friend?.mode ?: Mode.TWO_WHEELER
+    val to = when (step) { Step.SETTLED, Step.TRIP -> o?.m?.venue?.spot; Step.PLACES -> lit?.best; else -> null }
+    val city by produceState<City?>(null, a, b) {
+        if (a == null) { value = null; return@produceState }
+        val r = nt.data.roads().await() ?: return@produceState
+        value = withContext(Dispatchers.Default) {
+            val c = b ?: a; val lat = maxOf(kotlin.math.abs(a.lat - c.lat) * 0.9, 0.055); val lon = maxOf(kotlin.math.abs(a.lon - c.lon) * 0.9, 0.055)
+            val m = Spot((a.lat + c.lat) / 2, (a.lon + c.lon) / 2)
+            r.city(Spot(m.lat - lat, m.lon - lon), Spot(m.lat + lat, m.lon + lon))
+        }
+    }
+    val ways by produceState<Ways?>(null, a, b, modeA, modeB, to) {
+        if (a == null || b == null || to == null) return@produceState
+        val r = nt.data.roads().await() ?: return@produceState
+        value = withContext(Dispatchers.Default) { Ways(to, r.to(to, modeA).way(a), r.to(to, modeB).way(b)) }
+    }
+    val me = o?.mine?.name?.let(::firstLetter) ?: nt.me.name.collectAsState().value?.let(::firstLetter) ?: ""
+    val friend = o?.friend?.name?.let(::firstLetter) ?: ""
+    LaunchedEffect(step, a, b, city, ways, lit, me, friend, to) {
+        when (step) {
+            Step.NONE, Step.OPENING -> {}
+            Step.OVER -> stage.show(stage.shot.copy(act = if ((s as? Session.State.Over)?.how == Session.How.BOTH_HERE) Act.TOGETHER else Act.QUIET, near = emptyList()))
+            else -> { val w = ways?.takeIf { it.to == to }; stage.show(Shot(
+                when (step) { Step.WAITING -> Act.CALLING; Step.PLACES -> Act.CHOOSING; Step.SETTLED, Step.TRIP -> Act.SETTLED; else -> Act.ALONE },
+                me, friend, city, a, b, to, if (step == Step.PLACES) lit?.near.orEmpty() else emptyList(), w?.a.orEmpty(), w?.b.orEmpty())) }
+        }
     }
 }
 
 @Composable
-private fun Over(nt: NearlyThere, s: Session.State.Over) = Page {
+private fun Over(nt: NearlyThere, s: Session.State.Over) = Page(open = if (s.how == Session.How.BOTH_HERE) 0.66f else 0.5f, over = {
     val f = s.friend ?: stringResource(R.string.your_friend)
-    val good = s.how == Session.How.BOTH_HERE
-    Gap(24)
-    Surface(shape = RoundedCornerShape(28.dp), color = if (good) Ink.green else colours.surfaceVariant, contentColor = if (good) androidx.compose.ui.graphics.Color.White else colours.onSurface) { Pic(if (good) R.drawable.i_check else R.drawable.i_history, null, Modifier.padding(20.dp).size(56.dp)) }
-    Gap(20)
     Text(when (s.how) {
         Session.How.BOTH_HERE -> stringResource(R.string.over_both); Session.How.CANCELLED -> stringResource(R.string.over_cancelled, f); Session.How.LEFT -> stringResource(R.string.over_left, f)
         Session.How.EXPIRED -> stringResource(R.string.over_expired); Session.How.NEVER_CAME -> stringResource(R.string.over_never); Session.How.GONE -> stringResource(R.string.over_gone)
-    }, Modifier.semantics { heading() }, style = type.headlineMedium)
+    }, Modifier.semantics { heading() }, style = if (s.how == Session.How.BOTH_HERE) type.displaySmall else type.headlineMedium)
+}) {
     s.place?.let { p ->
-        Gap(8); val stars by nt.me.favourites.collectAsState()
-        Row(verticalAlignment = Alignment.CenterVertically) { Text(p.name, Modifier.weight(1f), style = type.titleMedium); Star(nt, p, stars.any { it.id == p.id }) }
+        val stars by nt.me.favourites.collectAsState()
+        Row(verticalAlignment = Alignment.CenterVertically) { Text(p.name, Modifier.weight(1f), style = type.titleMedium); Star(nt, p, stars.any { it.id == p.id }) }; Gap(8)
     }
-    Gap(12); Small(stringResource(R.string.over_deleted)); Gap(24)
+    Small(stringResource(R.string.over_deleted)); Gap(20)
     Big(stringResource(R.string.done)) { nt.session.dismiss() }
 }
 
@@ -80,31 +154,13 @@ private fun Leave(nt: NearlyThere, host: Boolean) {
 }
 
 @Composable
-private fun Open(nt: NearlyThere, o: Session.State.Open, back: () -> Unit) {
-    val mine = o.mine; val friend = o.friend
-    val title = friend?.let { stringResource(R.string.with_friend, it.name) } ?: stringResource(R.string.open_meetup)
-    var preview by rememberSaveable { mutableStateOf<List<Double>?>(null) }; var pinning by rememberSaveable { mutableStateOf(false) }
-    when {
-        mine != null && mine.device != nt.me.device -> Page(title, back) {
-            val doing = rememberDoing()
-            Note(stringResource(R.string.other_phone)); Gap(); Big(stringResource(R.string.use_this_phone), busy = doing.busy) { doing { nt.session.useThisPhone() } }; Gap(); Leave(nt, o.host)
-        }
-        o.m.venue != null && mine != null -> if (mine.trip != null) Trip(nt, o, title, back) else Settled(nt, o, title, back)
-        mine?.start == null -> MyStart(nt, o, title, back)
-        pinning -> Picker(nt, stringResource(R.string.pin_friend), mine.start, { pinning = false }) { preview = listOf(it.lat, it.lon); pinning = false }
-        friend?.start == null && preview == null -> Waiting(nt, o, title, back) { pinning = true }
-        else -> Places(nt, o, title, preview?.let { Spot(it[0], it[1]) }, back)
-    }
-}
-
-@Composable
 private fun MyStart(nt: NearlyThere, o: Session.State.Open, title: String, back: () -> Unit) {
     val doing = rememberDoing()
     var mode by rememberSaveable { mutableStateOf(o.mine?.mode ?: nt.me.mode) }
     var start by rememberSaveable(saver = StartSaver) { mutableStateOf(null) }
     var picking by rememberSaveable { mutableStateOf(false) }
     if (picking) return Picker(nt, stringResource(R.string.pick_start), start?.spot, { picking = false }) { start = Start(it, false); picking = false }
-    Page(title, back) {
+    Page(title, back, open = 0.24f) {
         LineNote(nt)
         StartPoint(nt, mode, { mode = it }, start, { start = it }) { picking = true }
         Gap(20)
@@ -114,16 +170,16 @@ private fun MyStart(nt: NearlyThere, o: Session.State.Open, title: String, back:
 }
 
 @Composable
-private fun Waiting(nt: NearlyThere, o: Session.State.Open, title: String, back: () -> Unit, pin: () -> Unit) = Page(title, back) {
+private fun Waiting(nt: NearlyThere, o: Session.State.Open, title: String, back: () -> Unit, pin: () -> Unit) = Page(title, back, open = 0.38f) {
     val c = LocalContext.current; val say = LocalSay.current
     LineNote(nt)
     val code = nt.session.code
-    if (o.friend != null) { Gap(); CircularProgressIndicator(); Gap(12); Text(stringResource(R.string.friend_choosing, o.friend!!.name), style = type.titleMedium) }
+    if (o.friend != null) { Text(stringResource(R.string.friend_choosing, o.friend!!.name), style = type.titleMedium) }
     else if (o.host && code != null) {
         val link = "https://nearly-there-app.web.app/m/$code"
         val message = stringResource(R.string.invite_message, link, Invite.show(code)); val copied = stringResource(R.string.copied)
         Text(stringResource(R.string.send_invite), style = type.bodyLarge); Gap(12)
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Ink.yellow, contentColor = Ink.night) {
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp, 24.dp, 24.dp, 6.dp), color = Ink.yellow, contentColor = Ink.night) {
             Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 val spelled = code.toList().joinToString(" ")
                 Text(stringResource(R.string.code_label), style = type.bodyMedium); Text(Invite.show(code), Modifier.semantics { contentDescription = spelled }, style = type.displaySmall)
@@ -145,7 +201,7 @@ private fun Waiting(nt: NearlyThere, o: Session.State.Open, title: String, back:
 private data class Wish(val a: Person, val b: Person, val wanted: Set<Category>)
 
 @Composable
-private fun Places(nt: NearlyThere, o: Session.State.Open, title: String, preview: Spot?, back: () -> Unit) {
+private fun Places(nt: NearlyThere, o: Session.State.Open, title: String, preview: Spot?, light: (Lit?) -> Unit, back: () -> Unit) {
     val mine = o.mine!!; val friend = o.friend; val me = o.me
     val friendName = friend?.name ?: stringResource(R.string.your_friend)
     val friendSpot = friend?.start ?: preview ?: return
@@ -158,6 +214,7 @@ private fun Places(nt: NearlyThere, o: Session.State.Open, title: String, previe
         value = withContext(Dispatchers.Default) { Rank.suggest(r, wish.a, wish.b, v, wish.wanted) }
         Log.i("NearlyThere", "suggestions in ${(System.nanoTime() - t) / 1_000_000} ms")
     }
+    LaunchedEffect(found) { light(found?.list?.firstOrNull()?.let { f -> Lit(f.venue.spot, found!!.list.map { it.venue.spot }) }) }
     var searching by rememberSaveable { mutableStateOf(false) }
     val doing = rememberDoing(); val mineLiked = o.m.liked(me); val theirs = o.m.likes[o.m.friendOf(me)].orEmpty()
     fun like(p: Meetup.Place, on: Boolean) = doing { nt.session.like(p, on) }
@@ -177,7 +234,7 @@ private fun Places(nt: NearlyThere, o: Session.State.Open, title: String, previe
     }
 
     if (searching) return SearchPlaces(nt, all, wish.a.start, { searching = false }) { like(it.place(), true); searching = false }
-    Page(title, back, top = { IconButton({ searching = true }, Modifier.size(48.dp)) { Pic(R.drawable.i_search, stringResource(R.string.search_place)) } }) {
+    Page(title, back, open = 0.36f, top = { IconButton({ searching = true }, Modifier.size(48.dp)) { Pic(R.drawable.i_search, stringResource(R.string.search_place)) } }) {
         LineNote(nt)
         if (friend?.start == null) Note(stringResource(R.string.preview_note))
         val s = found
@@ -210,7 +267,7 @@ private fun Places(nt: NearlyThere, o: Session.State.Open, title: String, previe
             else -> {
                 if (s.widened) Note(stringResource(R.string.widened))
                 val shown = theirs.map { it.id } + if (o.m.choice(me) is Choice.Different) mineLiked else emptySet()
-                for (x in s.list) if (x.venue.id !in shown) card(x)
+                s.list.filter { it.venue.id !in shown }.forEachIndexed { i, x -> key(x.venue.id) { Rise(i) { card(x) } } }
                 Gap(); Small(stringResource(R.string.times_how))
             }
         }
@@ -234,13 +291,14 @@ private fun SearchPlaces(nt: NearlyThere, all: List<Venue>, near: Spot, back: ()
 
 @Composable
 private fun Card(nt: NearlyThere, o: Session.State.Open, s: Suggestion, friend: String, liked: Boolean, theirs: Boolean, like: (Meetup.Place, Boolean) -> Unit) {
-    val v = s.venue; val (first, second) = names(v)
-    Surface(Modifier.fillMaxWidth().padding(vertical = 6.dp), shape = RoundedCornerShape(24.dp), color = colours.surfaceVariant.copy(alpha = 0.6f)) {
+    val v = s.venue; val (first, second) = names(v); val view = LocalView.current
+    val heart by animateFloatAsState(if (liked) 1.12f else 1f, spring(0.3f, 420f), label = "heart")
+    Surface(Modifier.fillMaxWidth().padding(vertical = 6.dp), shape = RoundedCornerShape(24.dp, 24.dp, 24.dp, 6.dp), color = colours.surfaceVariant.copy(alpha = 0.6f)) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Round(pic(v.category)); Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) { Text(first, style = type.titleMedium); Small(listOfNotNull(second, stringResource(word(v.category))).joinToString(" · ")) }
-                FilledTonalIconToggleButton(liked, { like(v.place(), it) }, Modifier.size(52.dp), colors = IconButtonDefaults.filledTonalIconToggleButtonColors(checkedContainerColor = Ink.red, checkedContentColor = androidx.compose.ui.graphics.Color.White)) {
+                FilledTonalIconToggleButton(liked, { if (it) knock(view); like(v.place(), it) }, Modifier.graphicsLayer { scaleX = heart; scaleY = heart }.size(52.dp), colors = IconButtonDefaults.filledTonalIconToggleButtonColors(checkedContainerColor = Ink.red, checkedContentColor = androidx.compose.ui.graphics.Color.White)) {
                     Pic(if (liked) R.drawable.i_liked else R.drawable.i_like, stringResource(if (liked) R.string.unlike else R.string.like, first))
                 }
             }
@@ -294,21 +352,19 @@ private fun Settled(nt: NearlyThere, o: Session.State.Open, title: String, back:
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (nt.where.allowed == Where.Allowed.NO) { denied = true; forever = LOCATION.none { x -> androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(a, x) } } else { denied = false; notes() }
     }
-    Page(title, back) {
+    Page(title, back, open = 0.54f, over = {
+        Text(stringResource(R.string.settled), style = type.titleMedium, color = Ink.yellow); Text(venue?.let { names(it).first } ?: p.name, Modifier.semantics { heading() }, style = type.displaySmall); venue?.address?.let { Text(it, style = type.bodyMedium) }
+    }) {
         LineNote(nt)
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Ink.green, contentColor = androidx.compose.ui.graphics.Color.White) {
-            Column(Modifier.padding(20.dp)) { Text(stringResource(R.string.settled), style = type.bodyLarge); Text(venue?.let { names(it).first } ?: p.name, Modifier.semantics { heading() }, style = type.headlineMedium); venue?.address?.let { Text(it, style = type.bodyMedium) } }
-        }
-        Gap(12); Race(ta, tb, name, o.mine?.mode ?: Mode.TWO_WHEELER, f?.mode ?: Mode.TWO_WHEELER)
+        Race(ta, tb, name, o.mine?.mode ?: Mode.TWO_WHEELER, f?.mode ?: Mode.TWO_WHEELER)
         venue?.let { Facts(nt, o, it, maxOf(ta?.seconds ?: 0, tb?.seconds ?: 0)) }
         if (f?.trip != null) FriendLine(nt, o)
-        Gap()
-        MapBox(Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(24.dp)), stringResource(R.string.map_place, p.name), listOf(Pin(p.spot, Pin.Kind.PLACE)), p.spot, 15.0)
         Head(stringResource(R.string.ready))
         Text(stringResource(R.string.consent, name), style = type.bodyLarge); Gap(12)
         if (denied) { Note(stringResource(R.string.trip_denied), action = if (forever) stringResource(R.string.open_settings) else null) { a.startActivity(settings(a)) }; Quiet(stringResource(R.string.go_without)) { nt.session.stop(app.nearlythere.engine.Trip.NO_PERMISSION) }; Gap(8) }
         Big(stringResource(R.string.share_start), pic = R.drawable.i_go, busy = doing.busy) { if (nt.where.allowed == Where.Allowed.NO) ask.launch(LOCATION) else notes() }
-        Gap(8); Navigate(nt, o)
+        Gap(8); Navigate(nt, o); Gap()
+        MapBox(Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(24.dp)), stringResource(R.string.map_place, p.name), listOf(Pin(p.spot, Pin.Kind.PLACE)), p.spot, 15.0)
         if (o.m.canReopen) { Gap(8); Quiet(stringResource(R.string.other_place), enabled = !doing.busy) { doing { nt.session.reopen() } } }
         Gap(); Leave(nt, o.host)
     }
@@ -365,12 +421,17 @@ private fun Trip(nt: NearlyThere, o: Session.State.Open, title: String, back: ()
         me.spot?.let { add(Pin(it, Pin.Kind.ME, firstLetter(o.mine?.name ?: "?"), me.weak)) }
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { if (nt.where.allowed != Where.Allowed.NO) doing { nt.session.share() } }
-    Page(title, back) {
+    // The ways still to go, along the real roads.
+    val modeA = o.mine?.mode ?: Mode.TWO_WHEELER; val modeB = f?.mode ?: Mode.TWO_WHEELER
+    val reach by produceState<Pair<Roads.Reach, Roads.Reach>?>(null, place.spot, modeA, modeB) { val r = nt.data.roads().await() ?: return@produceState; value = withContext(Dispatchers.Default) { val x = r.to(place.spot, modeA); x to if (modeA == modeB) x else r.to(place.spot, modeB) } }
+    val mySpot = me.spot; val theirSpot = live?.spot
+    val myWay by produceState(emptyList<Spot>(), reach, mySpot) { value = withContext(Dispatchers.Default) { mySpot?.let { reach?.first?.way(it) }.orEmpty() } }
+    val theirWay by produceState(emptyList<Spot>(), reach, theirSpot) { value = withContext(Dispatchers.Default) { theirSpot?.let { reach?.second?.way(it) }.orEmpty() } }
+    Cover()
+    Page(title, back, head = { MapBox(Modifier.fillMaxSize(), stringResource(R.string.map_trip, place.name), pins, place.spot, 13.0, mine = myWay, theirs = theirWay, foot = 28.dp) }) {
         LineNote(nt)
         if (nt.session.ending(o, now) == Ending.WARN) Note(stringResource(if (o.m.extended) R.string.ends_soon_last else R.string.ends_soon), strong = true, action = if (o.m.extended) null else stringResource(R.string.extend)) { doing { nt.session.extend() } }
         Text(place.name, style = type.titleMedium); Gap(8)
-        MapBox(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(24.dp)), stringResource(R.string.map_trip, place.name), pins, place.spot, 13.0)
-        Gap(12)
         Race(myEta, friendEta, name, o.mine?.mode ?: Mode.TWO_WHEELER, f?.mode ?: Mode.TWO_WHEELER, scale)
         FriendLine(nt, o)
         if (sharing) {

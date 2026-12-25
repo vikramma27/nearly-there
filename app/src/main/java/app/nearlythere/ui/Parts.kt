@@ -1,10 +1,18 @@
 package app.nearlythere.ui
 
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.*
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -19,7 +27,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -46,35 +59,86 @@ val LocalSay = staticCompositionLocalOf<(String) -> Unit> { {} }
 @Composable
 fun Pic(@DrawableRes id: Int, text: String? = null, modifier: Modifier = Modifier.size(24.dp), tint: Color = LocalContentColor.current) = Icon(painterResource(id), text, modifier, tint)
 
+/** The words that stand on the picture, and all buttons, carry the corner of the speech bubble. */
+val Bubble = RoundedCornerShape(18.dp, 18.dp, 18.dp, 5.dp)
+
+/** From one screen to the next the picture stays; only the sheet in front of it changes. */
+fun turn(): ContentTransform = (slideInVertically(tween(460, easing = FastOutSlowInEasing)) { it / 4 } + fadeIn(tween(260, 60))) togetherWith (slideOutVertically(tween(260)) { it / 10 } + fadeOut(tween(160)))
+
+/**
+ * A screen: a sheet that slides over the picture. [open] is the part of the screen left free for the picture, [over] are words standing on it.
+ * With [head], usually a real map, the upper half holds still and only the sheet below it scrolls.
+ */
 @Composable
-fun Page(title: String? = null, back: (() -> Unit)? = null, top: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) = Surface(Modifier.fillMaxSize(), color = colours.background) {
-    Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = 600.dp).fillMaxSize()) {
-            if (title != null || back != null) Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (back != null) IconButton(back, Modifier.size(48.dp)) { Pic(R.drawable.i_back, stringResource(R.string.back)) } else Spacer(Modifier.width(16.dp))
-                Text(title.orEmpty(), Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() }, style = type.titleLarge)
-                top()
+fun Page(title: String? = null, back: (() -> Unit)? = null, top: @Composable RowScope.() -> Unit = {}, open: Float = 0f, over: (@Composable ColumnScope.() -> Unit)? = null, head: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    val stage = LocalStage.current; val scroll = rememberScrollState(); val d = LocalDensity.current
+    LaunchedEffect(scroll) { snapshotFlow { scroll.value }.collect { stage.scrolled = it.toFloat() } }
+    LaunchedEffect(over == null) { if (over == null) stage.words = 0f }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val tight = d.fontScale > 1.25f || maxHeight < 620.dp
+        val typing = WindowInsets.ime.getBottom(d) > 0
+        val window by animateDpAsState(if (typing) minOf(maxHeight * open, 72.dp) else maxHeight * open * (if (tight) 0.68f else 1f), tween(420, easing = FastOutSlowInEasing), label = "window")
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)).imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+            CompositionLocalProvider(LocalContentColor provides Color.White) {
+                Row(Modifier.widthIn(max = 600.dp).fillMaxWidth().heightIn(min = 60.dp).onGloballyPositioned { stage.bar = it.boundsInRoot().bottom }.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (back != null) IconButton(back, Modifier.size(48.dp)) { Pic(R.drawable.i_back, stringResource(R.string.back)) } else Spacer(Modifier.width(16.dp))
+                    if (title != null) Text(title, Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() }, style = type.titleLarge) else Spacer(Modifier.weight(1f))
+                    top()
+                }
             }
-            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = if (title == null) 24.dp else 8.dp, bottom = 32.dp), content = content)
+            val edge = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            if (head != null) BoxWithConstraints(Modifier.weight(1f).widthIn(max = 600.dp).fillMaxWidth()) {
+                val half = maxHeight * if (tight) 0.42f else 0.52f
+                Box(Modifier.fillMaxWidth().height(half)) { head() }
+                Surface(Modifier.padding(top = half - 28.dp).fillMaxSize(), shape = edge, color = colours.surface, contentColor = colours.onSurface) {
+                    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(24.dp, 20.dp, 24.dp, 28.dp).navigationBarsPadding(), content = content)
+                }
+            } else BoxWithConstraints(Modifier.weight(1f).widthIn(max = 600.dp).fillMaxWidth()) {
+                val rest = (maxHeight - window).coerceAtLeast(0.dp)
+                Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                    Box(Modifier.fillMaxWidth().heightIn(min = window).onSizeChanged { stage.window = it.height.toFloat() }, contentAlignment = Alignment.BottomStart) {
+                        if (over != null) CompositionLocalProvider(LocalContentColor provides Color.White) { Column(Modifier.fillMaxWidth().onSizeChanged { stage.words = it.height.toFloat() }.padding(24.dp, 8.dp, 24.dp, 18.dp), content = over) }
+                    }
+                    Surface(Modifier.fillMaxWidth().heightIn(min = rest), shape = edge, color = colours.surface, contentColor = colours.onSurface) {
+                        Column(Modifier.fillMaxWidth().padding(24.dp, 24.dp, 24.dp, 28.dp).navigationBarsPadding(), content = content)
+                    }
+                }
+            }
         }
     }
 }
 
+/** Things come up one after the other, not all at once. */
 @Composable
-fun Big(text: String, modifier: Modifier = Modifier, @DrawableRes pic: Int? = null, busy: Boolean = false, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) =
-    Button(onClick, modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = enabled && !busy, shape = RoundedCornerShape(16.dp),
+fun Rise(i: Int = 0, content: @Composable () -> Unit) {
+    val a = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { a.animateTo(1f, tween(440, minOf(i, 7) * 60, FastOutSlowInEasing)) }
+    Box(Modifier.graphicsLayer { alpha = a.value; translationY = (1 - a.value) * 34.dp.toPx() }) { content() }
+}
+
+/** Buttons give way under the finger. */
+@Composable
+private fun pressed(i: MutableInteractionSource): State<Float> { val down by i.collectIsPressedAsState(); return animateFloatAsState(if (down) 0.96f else 1f, spring(0.45f, 700f), label = "press") }
+
+@Composable
+fun Big(text: String, modifier: Modifier = Modifier, @DrawableRes pic: Int? = null, busy: Boolean = false, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
+    val i = remember { MutableInteractionSource() }; val s by pressed(i)
+    Button(onClick, modifier.graphicsLayer { scaleX = s; scaleY = s }.fillMaxWidth().heightIn(min = 58.dp), enabled = enabled && !busy, shape = Bubble, interactionSource = i,
         colors = if (danger) ButtonDefaults.buttonColors(containerColor = Color(0xFFB92F1A), contentColor = Color.White) else ButtonDefaults.buttonColors()) {
         if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp, color = LocalContentColor.current) else if (pic != null) Pic(pic)
         if (busy || pic != null) Spacer(Modifier.width(12.dp))
         Text(text, style = type.labelLarge)
     }
+}
 
 @Composable
-fun Quiet(text: String, modifier: Modifier = Modifier, @DrawableRes pic: Int? = null, enabled: Boolean = true, onClick: () -> Unit) =
-    OutlinedButton(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = enabled, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, colours.outline)) {
+fun Quiet(text: String, modifier: Modifier = Modifier, @DrawableRes pic: Int? = null, enabled: Boolean = true, onClick: () -> Unit) {
+    val i = remember { MutableInteractionSource() }; val s by pressed(i)
+    OutlinedButton(onClick, modifier.graphicsLayer { scaleX = s; scaleY = s }.fillMaxWidth().heightIn(min = 52.dp), enabled = enabled, shape = Bubble, border = BorderStroke(1.dp, colours.outline), interactionSource = i) {
         if (pic != null) { Pic(pic); Spacer(Modifier.width(12.dp)) }
         Text(text, style = type.labelLarge)
     }
+}
 
 @Composable fun Gap(h: Int = 16) = Spacer(Modifier.height(h.dp))
 @Composable fun Head(text: String) = Text(text, Modifier.padding(top = 20.dp, bottom = 8.dp).semantics { heading() }, style = type.titleMedium)
@@ -126,13 +190,16 @@ private fun Lane(name: String, eta: Eta?, mode: Mode, colour: Color, scale: Int)
         Text(name, Modifier.weight(1f), style = type.bodyMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         Text(eta?.let { say(it) } ?: "–", style = type.titleMedium)
     }
-    val part by animateFloatAsState(if (eta == null) 0f else (eta.seconds.toFloat() / scale).coerceIn(0.06f, 1f), label = "lane")
+    // Both lines grow from the place when they first appear: the longer one takes the eye.
+    val line = remember { Animatable(0f) }; val want = if (eta == null) 0f else (eta.seconds.toFloat() / scale).coerceIn(0.06f, 1f)
+    LaunchedEffect(want) { line.animateTo(want, tween(850, easing = FastOutSlowInEasing)) }
+    val part = line.value
     val road = colours.outline.copy(alpha = 0.45f)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Canvas(Modifier.weight(1f).height(26.dp)) {
             val y = size.height / 2; val end = size.width - 6.dp.toPx(); val start = end * (1 - part)
             drawLine(road, Offset(0f, y), Offset(end, y), 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 6.dp.toPx())))
-            if (eta != null) { drawLine(colour, Offset(start + 13.dp.toPx(), y), Offset(end, y), 6.dp.toPx(), StrokeCap.Round); drawCircle(colour, 13.dp.toPx(), Offset(start.coerceAtLeast(13.dp.toPx()), y)) }
+            if (eta != null) { drawLine(colour, Offset(start + 13.dp.toPx(), y), Offset(end, y), 6.dp.toPx(), StrokeCap.Round); val at = Offset(start.coerceAtLeast(13.dp.toPx()), y); drawCircle(colour.copy(alpha = 0.28f), 13.dp.toPx() * 1.35f, at); drawCircle(colour, 11.dp.toPx(), at) }
         }
         Pic(pic(mode), null, Modifier.size(20.dp), colours.onSurfaceVariant); Spacer(Modifier.width(4.dp)); Pic(R.drawable.i_pin, null, Modifier.size(22.dp), Ink.green)
     }

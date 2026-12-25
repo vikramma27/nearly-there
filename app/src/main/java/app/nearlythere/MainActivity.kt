@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import app.nearlythere.engine.Invite
@@ -16,7 +17,8 @@ class MainActivity : ComponentActivity() {
     override fun attachBaseContext(c: Context) = super.attachBaseContext(Me.words(c))
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // The top of every screen is the night picture, so the clock and signs up there are always light.
+        enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) invite(intent)
         setContent { Look { App(nt) } }
