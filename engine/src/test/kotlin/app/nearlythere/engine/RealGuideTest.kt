@@ -36,7 +36,7 @@ class RealGuideTest {
                 // Clear cases only: one goes up and another does not, and neither lies on the border of what counts.
                 if (choices.size != 2 || r.drop(4).any { c -> Regex("[ud](\\d+)\\+(\\d+)").findAll(c).any { it.groupValues[1].toInt() in 280..450 || it.groupValues[2].toInt() in 20..90 } }) continue
                 val (a, b) = choices; if (a.up == b.up && a.down == b.down || abs(a.turn - b.turn) > 35) continue
-                val into = net.hits(x, y, Mode.CAR, 6f).map { it.half }.flatMap { listOf(it, it xor 1) }.distinct().filter { h -> net.usable(h, Mode.CAR) && hypot(net.px[net.end(h)] - x, net.py[net.end(h)] - y) < 3 && abs(turn(net.arriving(h), back)) < 25 }.minByOrNull { abs(turn(net.arriving(it), back)) } ?: continue
+                val into = net.hits(x, y, Mode.CAR, 6f).map { it.half }.flatMap { listOf(it, it xor 1) }.distinct().filter { h -> net.usable(h, Mode.CAR) && hypot(net.px[net.end(h)] - x, net.py[net.end(h)] - y) < 3 && abs(turn(net.arriving(h), back)) < 25 }.minByOrNull { hypot(net.px[net.end(it)] - x, net.py[net.end(it)] - y) * 100 + abs(turn(net.arriving(it), back)) } ?: continue
                 // The two roads of the fork from left to right, as in the raw map. One that the app does not have cannot be asked about.
                 fun angle(h: Int): Float { val t = net.track(net.ahead(h, 80f, Mode.CAR, back)).at(60f); return turn(back, bearing(t.x - net.px[net.end(into)], t.y - net.py[net.end(into)])) }
                 val roads = net.leaving(net.end(into)).filter { it != into xor 1 && net.usable(it, Mode.CAR) && abs(angle(it)) < 60 }.sortedBy(::angle)
@@ -65,7 +65,7 @@ class RealGuideTest {
     /** The straightest way that begins with this road and goes up, down or neither, as the raw map says. */
     private fun along(net: Net, first: Int, up: Boolean, down: Boolean, back: Float): List<Int>? {
         var tries = 0
-        fun fits(l: List<Int>): Boolean { var m = 0f; var above = 0f; var below = 0f; for (h in l) { if (m < 300 && net.level(h) > 0 || above > 0 && net.level(h) > 0) above += net.length(h); if (m < 300 && net.level(h) < 0) below += net.length(h); m += net.length(h) }; return above >= 80 == up && below >= 25 == down }
+        fun fits(l: List<Int>): Boolean { var m = 0f; var above = 0f; var below = 0f; for (h in l) { if (m < 300 && net.level(h) > 0 || above > 0 && net.level(h) > 0) above += net.length(h); if (m < 300 && net.level(h) < 0) below += net.length(h); m += net.length(h) }; val top = net.level(l.last()) > 0 && above > 0 && net.leaving(net.end(l.last())).any { it != l.last() xor 1 && net.level(it) > 0 }; return (above >= 80 || top) == up && below >= 25 == down }
         fun go(l: List<Int>, m: Float): List<Int>? {
             if (tries++ > 400) return null
             val h = l.last(); val from = net.arriving(h, 15f)

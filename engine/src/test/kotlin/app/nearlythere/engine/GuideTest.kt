@@ -191,6 +191,20 @@ class GuideTest {
         assertTrue(below.signs[0].wrong.any { below.net.level(it) > 0 })
     }
 
+    @Test fun `a flyover with a crossing on top is a flyover`() {
+        // As the Station Flyover in Coimbatore: after a few metres up there one has to turn.
+        val s = Streets(); val a = s.place(0, -1000); val b = s.place(0, 0); val u = s.place(0, 80); val x = s.place(0, 126); val l = s.place(-90, 126); val r = s.place(90, 126); val y = s.place(700, 126); val d = s.place(-10, 700); val z = s.place(-700, 126)
+        s.road(a, b, kind = 1, oneWay = true).road(b, u, kind = 1, oneWay = true).road(u, x, kind = 1, level = 1, oneWay = true).road(l, x, r, kind = 2, level = 1).road(r, y, kind = 2).road(z, l, kind = 2).road(b, d, kind = 3, bends = listOf(-10 to 60))
+        assertEquals(listOf(Sign.Kind.BELOW, Sign.Kind.ARRIVE), kinds(way(s, s.spot(0, -1000), s.spot(-10, 699))))
+        assertEquals(listOf(Sign.Kind.UP, Sign.Kind.RIGHT, Sign.Kind.ARRIVE), kinds(way(s, s.spot(0, -1000), s.spot(699, 126))))
+    }
+
+    @Test fun `a crooked piece on the way straight on is no turn`() {
+        // Seven metres to the side, where a small street joins, and then on as before.
+        val s = Streets(); val a = s.place(0, -500); val b = s.place(0, 0); val c = s.place(-6, 5); val d = s.place(-6, 600); val e = s.place(-300, 5)
+        s.road(a, b, c, d, kind = 2).road(c, e, kind = 6); assertEquals(listOf(Sign.Kind.ARRIVE), kinds(way(s, s.spot(0, -500), s.spot(-6, 599))))
+    }
+
     @Test fun `a road that begins with a few crooked metres is not lost`() {
         // As on Gopathi Narayanaswami Road in Chennai: seven metres to the side, then on beside the flyover.
         val s = Streets(); val a = s.place(0, -1000); val b = s.place(0, 0); val c = s.place(0, 7); val u = s.place(0, 190); val v = s.place(0, 600); val z = s.place(0, 1400); val d = s.place(-6, 5); val e = s.place(-9, 92); val f = s.place(-9, 1400)

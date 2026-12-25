@@ -81,8 +81,10 @@ class Way internal constructor(val net: Net, val mode: Mode, val halves: List<In
     /** What one meets when following a list of halves for some hundred metres. */
     private inner class Path(val halves: List<Int>) {
         private val levels: List<Pair<Float, Float>> = buildList { var m = 0f; for (h in halves) { val l = net.length(h); if (net.level(h) != 0) add(m to if (net.level(h) > 0) l else -l); m += l } }
+        /** Some flyovers have a crossing or a roundabout on top. "Straight on" ends there, but the road is still up. A small bridge comes down before the next crossing. */
+        private val onTop = halves.last().let { l -> net.level(l) > 0 && net.leaving(net.end(l)).any { it != l xor 1 && net.level(it) > 0 } }
         /** Up or down soon after the fork, and long enough to be more than a small bridge. */
-        val up get() = levels.any { it.second > 0 && it.first < SOON } && levels.filter { it.second > 0 }.sumOf { it.second.toDouble() } >= FLYOVER
+        val up get() = levels.any { it.second > 0 && it.first < SOON } && (onTop || levels.filter { it.second > 0 }.sumOf { it.second.toDouble() } >= FLYOVER)
         val down get() = levels.any { it.second < 0 && it.first < SOON } && levels.filter { it.second < 0 }.sumOf { -it.second.toDouble() } >= 25
         val track = net.track(halves).let { it.cut(0f, minOf(it.long, 450f)) }
         val angle get() = track.at(minOf(track.long, 40f)).let { bearing(it.x - track.x[0], it.y - track.y[0]) }
@@ -99,13 +101,22 @@ class Way internal constructor(val net: Net, val mode: Mode, val halves: List<In
                 i = j; continue
             }
             val mine = Path(halves.subList(i + 1, minOf(halves.size, i + 40)).let { l -> var m = 0f; l.takeWhile { x -> (m < 460).also { m += net.length(x) } } })
-            val back = net.arriving(h)
+            val back = driving(i)
             val angle = turn(back, mine.angle)
             val others = net.leaving(p).filter { it != k && it != h xor 1 && net.allowed(h, it, mode) }.map { Path(net.ahead(it, 460f, mode, back)) }
             choice(at, h, k, i, mine, angle, back, others)?.let(::add)
             i++
         }
         add(arrival())
+    }
+
+    /** The direction in which one drives at the end of a half. A crooked piece of a few metres says little, so what came before it counts too, but nothing from before a real turn. */
+    private fun driving(i: Int): Float {
+        var j = i; var m = net.length(halves[i])
+        while (m < 25 && j > 0 && abs(turn(net.arriving(halves[j - 1], 15f), net.leavingAt(halves[j], 15f))) < 65) { j--; m += net.length(halves[j]) }
+        if (j == i) return net.arriving(halves[i])
+        val t = net.track(halves.subList(j, i + 1)); val a = t.at(maxOf(0f, t.long - 25)); val b = t.at(t.long)
+        return bearing(b.x - a.x, b.y - a.y)
     }
 
     /**
