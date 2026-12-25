@@ -21,7 +21,7 @@ android {
         // Two kinds of phones, and the emulator that GitHub tests on.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
-    androidResources { localeFilters += listOf("en", "ta") }
+    androidResources { localeFilters += listOf("en", "ta"); noCompress += "ntr" }
     signingConfigs {
         if (secret("KEYSTORE_FILE").isNotEmpty()) create("release") {
             storeFile = file(secret("KEYSTORE_FILE")); storePassword = secret("KEYSTORE_PASSWORD")

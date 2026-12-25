@@ -52,6 +52,7 @@ jobs:
           APK=app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs $APK | grep SHA-256
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs $APK | grep -qi 58db3a3139d35e9c4d0c4fb2e6aaf96f26582854ab6dac3bd025cb78997e35bb
+          for f in roads-all.ntr roads-main.ntr venues.json city.json; do test "$(unzip -p $APK assets/$f | sha256sum)" = "$(sha256sum < app/src/main/assets/$f)" || { echo "::error::$f is missing or changed in the app"; exit 1; }; done
           echo "App size: $(du -h $APK | cut -f1)" | tee -a "$GITHUB_STEP_SUMMARY"
       - if: matrix.task == 'assembleRelease'
         uses: actions/upload-artifact@v4

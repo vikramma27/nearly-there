@@ -10,7 +10,7 @@ class RealRoadsTest {
     companion object {
         lateinit var all: Roads; lateinit var main: Roads
         @BeforeClass @JvmStatic fun load() {
-            fun read(n: String): Roads { val t = System.nanoTime(); return Roads.read(File("../app/src/main/assets/roads-$n.bin.gz").inputStream()).also { println("NOTE $n: ${it.points} points, read in ${(System.nanoTime() - t) / 1_000_000} ms") } }
+            fun read(n: String): Roads { val t = System.nanoTime(); return Roads.read(File("../app/src/main/assets/roads-$n.ntr").inputStream()).also { println("NOTE $n: ${it.points} points, read in ${(System.nanoTime() - t) / 1_000_000} ms") } }
             all = read("all"); main = read("main")
         }
     }

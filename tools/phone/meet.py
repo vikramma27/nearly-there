@@ -96,7 +96,9 @@ def host():
     t = time.time()
     f.start(T_NAGAR)
     p.see(re.compile("^Like "), 40)
-    print("   ", [l for l in p.logs() if "ready in" in l or "suggestions" in l], "on the screen after %.0f s" % (time.time() - t))
+    said = [l for l in p.logs() if "ready in" in l or "suggestions" in l]
+    print("   ", said, "on the screen after %.0f s" % (time.time() - t))
+    assert any("ready in" in l for l in said), "the roads were not read"
     p.picture("4-places")
     start = f.meetup()["people"][me]["start"]
     assert abs(start["lat"] - CENTRAL[0]) < .001 and abs(start["lon"] - CENTRAL[1]) < .001, start

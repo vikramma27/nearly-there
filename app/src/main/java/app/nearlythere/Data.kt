@@ -24,11 +24,12 @@ class Data(private val app: NearlyThere) {
     /** Null when even the main roads do not fit into this phone. Then times are worked out from the distance and labelled as rough. */
     @Synchronized fun roads(): Deferred<Roads?> = loading ?: scope.async {
         val heap = app.getSystemService(ActivityManager::class.java).memoryClass
-        for (file in if (heap >= 256) listOf("roads-all.bin.gz", "roads-main.bin.gz") else listOf("roads-main.bin.gz")) {
+        for (file in if (heap >= 256) listOf("roads-all.ntr", "roads-main.ntr") else listOf("roads-main.ntr")) {
             try {
                 val t = System.nanoTime()
                 return@async app.assets.open(file).use { Roads.read(it) }.also { Log.i("NearlyThere", "$file ready in ${(System.nanoTime() - t) / 1_000_000} ms, heap limit $heap MB") }
             } catch (e: OutOfMemoryError) { Log.w("NearlyThere", "$file does not fit into $heap MB") }
+            catch (e: java.io.IOException) { Log.e("NearlyThere", "$file cannot be read", e) }
         }
         null
     }.also { loading = it }

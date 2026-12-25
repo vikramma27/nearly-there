@@ -134,7 +134,7 @@ def main(src, out, level):
         varint(body, max(1, d))
         body.append(k)
         last = s
-    name = f"{out}/roads-{level}.bin.gz"
+    name = f"{out}/roads-{level}.ntr"  # not .gz: Android's build tools unpack such files and drop the ending
     with gzip.GzipFile(name, "wb", 9, mtime=0) as f:
         f.write(body)
     import os
