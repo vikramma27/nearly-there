@@ -155,7 +155,7 @@ private class Backdrop(val city: City, small: Boolean, density: Float) {
         if (x1 <= x0 || y1 <= y0) { x0 = -1f; y0 = -1f; x1 = 1f; y1 = 1f }
         val wide = max(x1 - x0, y1 - y0)
         size = wide / if (small) 1000 else 2000; left = x0 - 4 * size; top = y0 - 4 * size
-        image = Bitmap.createBitmap(((x1 - x0) / size).toInt() + 9, ((y1 - y0) / size).toInt() + 9, Bitmap.Config.ALPHA_8).apply { density = Bitmap.DENSITY_NONE }
+        image = Bitmap.createBitmap(((x1 - x0) / size).toInt() + 9, ((y1 - y0) / size).toInt() + 9, Bitmap.Config.ALPHA_8).also { it.density = Bitmap.DENSITY_NONE }
         val k = Canvas(image); val path = Path()
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND }
         for (kind in city.roads.indices.reversed()) {
@@ -295,7 +295,8 @@ private class Film(private val dp: Float, private val sized: () -> Unit) {
         val b = back ?: return
         if (cz == 0f || s.open < 1f) return
         k.save(); k.clipRect(0f, 0f, w, min(h, s.open + 40 * dp)); k.translate(0f, -min(s.scrolled, s.open) * .42f)
-        fun sx(x: Float) = (x - cx) * cz + w / 2; fun sy(y: Float) = (y - cy) * cz + h / 2
+        fun sx(x: Float) = (x - cx) * cz + w / 2
+        fun sy(y: Float) = (y - cy) * cz + h / 2
         fun roads(c: Int, a: Float) { colour(paint, c, a); k.save(); k.translate(sx(b.left), sy(b.top)); k.scale(b.size * cz, b.size * cz); k.drawBitmap(b.image, 0f, 0f, paint); k.restore() }
         roads(ROAD, .92f)
 
