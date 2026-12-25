@@ -60,6 +60,7 @@ jobs:
           set -o pipefail
           pip -q install osmium shapely
           mkdir out && python tools/data/venues.py cut/venues.pbf cut/state.geojson out | tee -a "$GITHUB_STEP_SUMMARY"
+          python tools/data/checked.py out/venues.json | tee -a "$GITHUB_STEP_SUMMARY"
           cp cut/date.txt out/ && ls -l out
       - uses: actions/upload-artifact@v4
         with: { name: venues, path: out, retention-days: 30 }

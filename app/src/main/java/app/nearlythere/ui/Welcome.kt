@@ -1,5 +1,6 @@
 package app.nearlythere.ui
 
+import androidx.activity.compose.LocalActivity
 import android.app.Activity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -32,7 +33,7 @@ import app.nearlythere.R
 
 @Composable
 fun Welcome(nt: NearlyThere, invited: Boolean) = Page {
-    val a = LocalContext.current as Activity; val doing = rememberDoing()
+    val a = LocalActivity.current!!; val doing = rememberDoing()
     val tamil = LocalContext.current.resources.configuration.locales[0].language == "ta"
     var name by rememberSaveable { mutableStateOf("") }
     var adult by rememberSaveable { mutableStateOf(false) }

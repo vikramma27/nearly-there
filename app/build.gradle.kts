@@ -35,6 +35,8 @@ android {
             signingConfig = signingConfigs.findByName("release")
         }
     }
+    // The map library is packed tightly: a much smaller download for a little more space on the phone.
+    packaging { jniLibs { useLegacyPackaging = true } }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     lint { warningsAsErrors = false; abortOnError = true; checkReleaseBuilds = false; error += listOf("MissingTranslation", "ExtraTranslation", "HardcodedText", "ContentDescription") }

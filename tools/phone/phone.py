@@ -1,0 +1,173 @@
+"""Uses an Android phone on GitHub like a person does: reads the screen, taps, types, takes pictures."""
+import os
+import re
+import subprocess
+import threading
+import time
+import xml.etree.ElementTree as ET
+
+APP = "app.nearlythere"
+
+
+class Phone:
+    def __init__(self, serial=None, pictures="pictures"):
+        self.a = ["adb"] + (["-s", serial] if serial else [])
+        self.out = pictures
+        os.makedirs(pictures, exist_ok=True)
+        self.sdk = int(self.sh("getprop ro.build.version.sdk"))
+        self.size = tuple(map(int, re.findall(r"(\d+)x(\d+)", self.sh("wm size"))[-1]))
+        self.at = None
+        self.alive = True
+        threading.Thread(target=self._gps, daemon=True).start()
+
+    def adb(self, *args, binary=False):
+        r = subprocess.run([*self.a, *args], capture_output=True, timeout=120)
+        return r.stdout if binary else r.stdout.decode("utf-8", "replace")
+
+    def sh(self, command):
+        return self.adb("shell", command)
+
+    def _gps(self):
+        while self.alive:
+            if self.at:
+                self.adb("emu", "geo", "fix", "%.6f" % self.at[1], "%.6f" % self.at[0])
+            time.sleep(1)
+
+    def nodes(self):
+        for _ in range(8):
+            self.sh("uiautomator dump /sdcard/w.xml >/dev/null 2>&1")
+            t = self.sh("cat /sdcard/w.xml; rm -f /sdcard/w.xml")
+            if "</hierarchy>" in t:
+                return list(ET.fromstring(t[t.index("<?xml"):t.index("</hierarchy>") + 12].encode()).iter("node"))
+            time.sleep(0.5)
+        raise SystemExit("The screen could not be read")
+
+    @staticmethod
+    def words(n):
+        return [x for x in (n.get("text"), n.get("content-desc")) if x]
+
+    def texts(self):
+        return [w for n in self.nodes() for w in self.words(n)]
+
+    def _match(self, ns, want):
+        test = want.search if hasattr(want, "search") else lambda w: want in w
+        return next((n for n in ns if any(test(w) for w in self.words(n)) and self.box(n)), None)
+
+    @staticmethod
+    def box(n):
+        x1, y1, x2, y2 = map(int, re.findall(r"-?\d+", n.get("bounds")))
+        return (x1, y1, x2, y2) if x2 - x1 > 2 and y2 - y1 > 2 else None
+
+    def swipe(self, up=True):
+        w, h = self.size
+        a, b = (0.72, 0.36) if up else (0.36, 0.82)
+        # At the edge, so that a map in the middle does not take the finger.
+        self.sh(f"input swipe {int(w * .02)} {int(h * a)} {int(w * .02)} {int(h * b)} 260")
+        time.sleep(0.4)
+
+    def see(self, want, seconds=25, scroll=True):
+        """Waits for a text, and scrolls for it like a person would."""
+        end = time.time() + seconds
+        ns = []
+        while True:
+            ns = self.nodes()
+            n = self._match(ns, want)
+            if n is not None:
+                return n
+            if scroll:
+                before = [w for x in ns for w in self.words(x)]
+                for up in (True, False):
+                    for _ in range(9):
+                        self.swipe(up)
+                        ns = self.nodes()
+                        n = self._match(ns, want)
+                        if n is not None:
+                            return n
+                        now = [w for x in ns for w in self.words(x)]
+                        if now == before:
+                            break
+                        before = now
+            if time.time() > end:
+                self.picture("not-found")
+                raise SystemExit(f"Not on the screen: {getattr(want, 'pattern', want)!r}. There is: {[w for x in ns for w in self.words(x)]}")
+            time.sleep(0.7)
+
+    def has(self, want):
+        return self._match(self.nodes(), want) is not None
+
+    def gone(self, want, seconds=20):
+        end = time.time() + seconds
+        while self.has(want):
+            if time.time() > end:
+                raise SystemExit(f"Still on the screen: {want!r}")
+            time.sleep(0.7)
+
+    def tap(self, want, seconds=25, scroll=True):
+        n = self.see(want, seconds, scroll) if not isinstance(want, ET.Element) else want
+        x1, y1, x2, y2 = self.box(n)
+        self.sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+        time.sleep(0.8)
+        return n
+
+    def type(self, text, field=0):
+        self.tap([n for n in self.nodes() if "EditText" in (n.get("class") or "")][field])
+        self.sh("input text '" + text.replace(" ", "%s") + "'")
+        time.sleep(0.5)
+        self.hide_keyboard()
+
+    def hide_keyboard(self):
+        if "mInputShown=true" in self.sh("dumpsys input_method"):
+            self.sh("input keyevent 4")
+            time.sleep(0.8)
+
+    def answer(self, allow=True, seconds=12):
+        """Android's own permission window."""
+        ids = ("permission_allow_foreground_only_button", "permission_allow_button") if allow else ("permission_deny_button", "permission_deny_and_dont_ask_again_button")
+        end = time.time() + seconds
+        while time.time() < end:
+            for n in self.nodes():
+                if (n.get("resource-id") or "").split("/")[-1] in ids:
+                    self.tap(n)
+                    return True
+            time.sleep(0.5)
+        return False
+
+    def picture(self, name):
+        with open(f"{self.out}/{name}.png", "wb") as f:
+            f.write(self.adb("exec-out", "screencap", "-p", binary=True))
+
+    def open(self, link=None):
+        self.sh(f"am start -W -n {APP}/.MainActivity" + (f" -a android.intent.action.VIEW -d '{link}'" if link else ""))
+
+    def fresh(self, night=False, font="1.0", tamil=False, link=None):
+        self.sh("am force-stop " + APP)
+        self.sh("pm clear " + APP)
+        self.sh("settings put system font_scale " + font)
+        self.sh("cmd uimode night " + ("yes" if night else "no"))
+        if self.sdk >= 33:
+            self.sh(f"cmd locale set-app-locales {APP} --locales {'ta' if tamil else 'en'}")
+        self.open(link)
+
+    def start_as(self, name, **k):
+        self.fresh(**k)
+        self.see("Continue")
+        self.type(name)
+        self.tap("I am 18 or older")
+        self.tap(re.compile("^Continue$"))
+
+    def logs(self, tag="NearlyThere"):
+        return [l.split(": ", 1)[-1].strip() for l in self.adb("logcat", "-d", "-s", tag + ":I").splitlines() if tag in l]
+
+    def crash(self):
+        return [l for l in self.adb("logcat", "-d", "-b", "crash").splitlines() if l.strip() and "beginning of" not in l]
+
+    def notices(self):
+        return re.findall(r"android\.title=(?:String|SpannableString) \((.*)\)", self.sh("dumpsys notification --noredact"))
+
+    def notice(self, want, seconds=15):
+        end = time.time() + seconds
+        while time.time() < end:
+            if any(want in t for t in self.notices()):
+                return
+            time.sleep(1)
+        raise SystemExit(f"No notification {want!r}. There is: {self.notices()}")

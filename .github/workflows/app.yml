@@ -48,7 +48,10 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy: { fail-fast: false, matrix: { include: [{ api: 26, image: default }, { api: 36, image: google_apis }] } }
+    strategy: { fail-fast: false, matrix: { include: [
+      { api: 26, image: default, test: first }, { api: 36, image: google_apis, test: first },
+      { api: 26, image: default, test: host }, { api: 36, image: google_apis, test: host },
+      { api: 36, image: google_apis, test: guest }, { api: 36, image: google_apis, test: edges }] } }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -64,7 +67,9 @@ jobs:
           profile: pixel_4
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: python3 tools/phone/first.py apk/app-release.apk pictures
+          script: python3 tools/phone/${{ matrix.test == 'first' && 'first.py apk/app-release.apk pictures' || format('meet.py apk/app-release.apk pictures {0}', matrix.test) }}
+        env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "pictures-${{ matrix.api }}", path: pictures, retention-days: 7, if-no-files-found: ignore }
+        with: { name: "pictures-${{ matrix.api }}-${{ matrix.test }}", path: pictures, retention-days: 7, if-no-files-found: ignore }

@@ -1,5 +1,6 @@
 package app.nearlythere.ui
 
+import androidx.activity.compose.LocalActivity
 import android.app.Activity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -124,7 +125,7 @@ fun Join(nt: NearlyThere, first: String?, back: () -> Unit, done: () -> Unit) {
 
 @Composable
 fun Settings(nt: NearlyThere, back: () -> Unit, privacy: () -> Unit) {
-    val a = LocalContext.current as Activity; val doing = rememberDoing(); val say = LocalSay.current
+    val a = LocalActivity.current!!; val doing = rememberDoing(); val say = LocalSay.current
     val state by nt.session.state.collectAsState()
     var google by remember { mutableStateOf(nt.cloud.isGoogle) }; var delete by remember { mutableStateOf(false) }
     val tamil = LocalContext.current.resources.configuration.locales[0].language == "ta"

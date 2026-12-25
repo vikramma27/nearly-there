@@ -1,0 +1,110 @@
+[
+ {
+  "name": "Kasthoori Cinemas Jaya",
+  "category": "theatre",
+  "source": "https://www.district.in/movies/cinemas-in-salem",
+  "address": "Gugai, Salem"
+ },
+ {
+  "name": "KS Theatre",
+  "category": "theatre",
+  "source": "https://www.district.in/movies/cinemas-in-salem",
+  "address": "Gugai, Salem"
+ },
+ {
+  "name": "Pachiamman S P A Cinemas",
+  "category": "theatre",
+  "source": "https://www.district.in/movies/cinemas-in-salem",
+  "address": "Gorimedu, Salem"
+ },
+ {
+  "name": "Barbeque Nation",
+  "category": "restaurant",
+  "source": "https://www.barbequenation.com/restaurants/salem/alagapuram",
+  "address": "4/119, 3rd floor, Jayakumar Plaza, Sharda College Road, Alagapuram, Salem 636016"
+ },
+ {
+  "name": "Pizza Hut Alagapuram",
+  "category": "restaurant",
+  "source": "https://restaurants.pizzahut.co.in/Tamil%20Nadu-Salem",
+  "address": "Plot 7, Ground Floor, Brindavan Main Road, Alagapuram, Salem 636016"
+ },
+ {
+  "name": "Pizza Hut Reliance Mall",
+  "category": "restaurant",
+  "source": "https://restaurants.pizzahut.co.in/Tamil%20Nadu-Salem",
+  "address": "229/1/5, Reliance Mega, Junction Road, Meyyanur, Salem 636004"
+ },
+ {
+  "name": "Dindigul Thalappakatti Narasothipatti",
+  "category": "restaurant",
+  "source": "https://thalappakatti.com/store-locator/salem/dindigul-thalappakatti-narasothipatti-salem",
+  "address": "58/2, Omalur Main Road, Swarnapuri Annexe, Narasothipatti, Salem 636004"
+ },
+ {
+  "name": "Dindigul Thalappakatti Seelanaickenpatti",
+  "category": "restaurant",
+  "source": "https://thalappakatti.com/store-locator/salem/dindigul-thalappakatti-salem-salem",
+  "address": "231/3, Bypass Road, Seelanaickenpatti, Salem 636010"
+ },
+ {
+  "name": "KFC Omalur Main Road",
+  "category": "restaurant",
+  "source": "https://restaurants.kfc.co.in/location/tamil-nadu/salem",
+  "address": "255/256, Omalur Main Road, Salem 636007"
+ },
+ {
+  "name": "KFC Seelanaickenpatti",
+  "category": "restaurant",
+  "source": "https://restaurants.kfc.co.in/location/tamil-nadu/salem",
+  "address": "3/318 P, Chinna Samy Nagar, Seelanaickenpatti, Salem 636201"
+ },
+ {
+  "name": "Domino's Pizza Gokul Plaza",
+  "category": "restaurant",
+  "source": "https://www.dominos.co.in/store-location/salem/gokul-plaza-salem-tamil-nadu",
+  "address": "Gokul Plaza, 77, Brindavan Road, Fairlands, Salem 636016"
+ },
+ {
+  "name": "Adyar Ananda Bhavan, Salem Railway Shop",
+  "category": "restaurant",
+  "source": "https://aabsweets.com/order/locations",
+  "address": "Nehru Street, Subramani Nagar, Old Suramangalam, Salem 636005"
+ },
+ {
+  "name": "Government Museum, Salem",
+  "category": "park",
+  "source": "https://salem.nic.in/museums/",
+  "address": "Sarada College Road, Fairlands, Salem 636016"
+ },
+ {
+  "name": "Kurumbapatti Zoological Park",
+  "category": "park",
+  "source": "https://salem.nic.in/tourist-place/zoos-parks-falls/",
+  "address": null
+ },
+ {
+  "name": "Yercaud Lake (boating)",
+  "category": "park",
+  "source": "https://salem.nic.in/yercaud-tourist-places-salem/",
+  "address": null
+ },
+ {
+  "name": "Botanical Survey of India Garden, Yercaud",
+  "category": "park",
+  "source": "https://salem.nic.in/yercaud-tourist-places-salem/",
+  "address": null
+ },
+ {
+  "name": "Pagoda Point, Yercaud",
+  "category": "park",
+  "source": "https://salem.nic.in/yercaud-tourist-places-salem/",
+  "address": null
+ },
+ {
+  "name": "Mettur Dam Park",
+  "category": "park",
+  "source": "https://salem.nic.in/tourist-place/mettur-dam/",
+  "address": "Mettur, Salem district"
+ }
+]

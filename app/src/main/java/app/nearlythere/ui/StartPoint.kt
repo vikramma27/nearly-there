@@ -1,5 +1,6 @@
 package app.nearlythere.ui
 
+import androidx.activity.compose.LocalActivity
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -39,7 +40,7 @@ private val CITIES = listOf(R.string.chennai to Spot(13.0827, 80.2707), R.string
 /** How the person travels and where from: by the phone's position, or by a pin on the map. */
 @Composable
 fun StartPoint(nt: NearlyThere, mode: Mode, onMode: (Mode) -> Unit, start: Start?, onStart: (Start) -> Unit, onPick: () -> Unit) {
-    val a = LocalContext.current as Activity
+    val a = LocalActivity.current!!
     val doing = rememberDoing()
     var problem by remember { mutableStateOf<Int?>(null) }; var forever by remember { mutableStateOf(false) }
     fun locate() = doing {

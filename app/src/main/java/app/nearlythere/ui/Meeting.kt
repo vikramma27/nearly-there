@@ -1,5 +1,6 @@
 package app.nearlythere.ui
 
+import androidx.activity.compose.LocalActivity
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -281,7 +282,7 @@ private fun startTimes(nt: NearlyThere, o: Session.State.Open): Pair<Eta?, Eta?>
 
 @Composable
 private fun Settled(nt: NearlyThere, o: Session.State.Open, title: String, back: () -> Unit) {
-    val a = LocalContext.current as Activity; val doing = rememberDoing(); val say = LocalSay.current
+    val a = LocalActivity.current!!; val doing = rememberDoing(); val say = LocalSay.current
     val p = o.m.venue!!; val f = o.friend; val name = f?.name ?: stringResource(R.string.your_friend)
     val venue by produceState<Venue?>(null) { value = nt.data.venues.await().firstOrNull { it.id == p.id } }
     val (ta, tb) = startTimes(nt, o)
@@ -349,7 +350,7 @@ private fun FriendLine(nt: NearlyThere, o: Session.State.Open) {
 
 @Composable
 private fun Trip(nt: NearlyThere, o: Session.State.Open, title: String, back: () -> Unit) {
-    val a = LocalContext.current as Activity; val doing = rememberDoing()
+    val a = LocalActivity.current!!; val doing = rememberDoing()
     val place = o.m.venue!!; val f = o.friend; val name = f?.name ?: stringResource(R.string.your_friend)
     val sharing by nt.session.sharing.collectAsState(); val me by nt.session.mine.collectAsState(); val live by nt.session.friend.collectAsState(); val now by nt.session.now.collectAsState()
     val here = o.mine?.trip == app.nearlythere.engine.Trip.ARRIVED
