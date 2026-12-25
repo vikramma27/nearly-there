@@ -2,10 +2,10 @@
 
 Update this file whenever something changes. A box is ticked only when its test has passed, with a link to the run.
 
-**Now:** version 1.1.0 for phone and watch is published (26 December 2026): [download](https://github.com/vikramma27/nearly-there-app/releases/latest), [page](https://vikramma27.github.io/nearly-there-app/). Twenty [promotion videos](https://github.com/vikramma27/nearly-there-app/releases/tag/videos-1) are made, with [texts to post](../promo/README.md).
+**Now:** version 1.1.1 for phone and watch is published (26 December 2026): [download](https://github.com/vikramma27/nearly-there-app/releases/latest), [page](https://vikramma27.github.io/nearly-there-app/). Twenty [promotion videos](https://github.com/vikramma27/nearly-there-app/releases/tag/videos-1) are made, with [texts to post](../promo/README.md).
 **Next:** the owner tries phone, watch and real flyovers (rows marked *owner*); then the code repository becomes private.
 
-**The run behind the ticks for 1.1:** [phones](https://github.com/vikramma27/nearly-there/actions/runs/51835918012) (17 jobs on commit 8b5afb8, the published files come from this run), [rules](https://github.com/vikramma27/nearly-there/actions/runs/51830678264), [live data](https://github.com/vikramma27/nearly-there-app/actions/runs/51824065660).
+**The run behind the ticks for 1.1:** [phones](https://github.com/vikramma27/nearly-there/actions/runs/51842006254) (17 jobs on commit 33959fc, the published files come from this run), [rules](https://github.com/vikramma27/nearly-there/actions/runs/51830678264), [live data](https://github.com/vikramma27/nearly-there-app/actions/runs/51824065660).
 
 **Runs behind the ticks for 1.0:** [phones](https://github.com/vikramma27/nearly-there/actions/runs/51799675976) (13 jobs on commit 7504695, the published file comes from this run), [engine](https://github.com/vikramma27/nearly-there/actions/runs/51795038311), [database rules](https://github.com/vikramma27/nearly-there/actions/workflows/rules.yml).
 In the tables: *phones* = tried on GitHub's Android phones, *engine* and *rules* = automatic tests of these parts, *owner* = needs a real phone.
@@ -32,7 +32,7 @@ Firebase project: `nearly-there-app`, Realtime Database in Singapore, guest and 
 - [x] 5 Live trip and alerts
 - [x] 6 Landing page and invite page (the page was made anew for 1.1 as a flight over the real Chennai in 3D: tried in a browser at five screen sizes, in both languages and without animations)
 - [ ] 7 Two real phones (deferred by the owner; tried on two of GitHub's phones instead)
-- [ ] 8 Release and handover (1.0.0 and 1.1.0 are released; the handover ends when the code repository is private)
+- [ ] 8 Release and handover (1.0.0, 1.1.0 and 1.1.1 are released; the handover ends when the code repository is private)
 
 ## Requirements
 
@@ -49,7 +49,7 @@ Firebase project: `nearly-there-app`, Realtime Database in Singapore, guest and 
 | R9 | Navigation hand-off | Must | yes | phones |
 | R10 | Delete account and data | Must | yes | phones, rules |
 | R11 | English, Tamil, Tanglish search | Should | yes | engine, phones |
-| R12 | Favourites and history on phone | Should | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51835918012): history and favourites |
+| R12 | Favourites and history on phone | Should | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51842006254): history and favourites |
 | R13 | Travel modes | Should | yes | engine, phones |
 
 ## Version 1.1: own directions and the watch (owner's order of 25 December 2026)
@@ -60,23 +60,23 @@ Firebase project: `nearly-there-app`, Realtime Database in Singapore, guest and 
 | N2 | The way as signs; "up or below" at every flyover and underpass fork | yes | [engine](https://github.com/vikramma27/nearly-there/actions/runs/51808138401): 443 of 450 answers at real flyover forks in five cities are right, 0 say the opposite. The other 7 are side streets that leave a main road; 6 more forks could not be asked |
 | N3 | Following the drive, noticing a wrong road, new way at once, without false alarms | yes | [engine](https://github.com/vikramma27/nearly-there/actions/runs/51808138401): 286 km played back with 5 to 15 m of error, 2 needless "new way"; a new way takes under 0.2 s on the test computer. On a phone: no |
 | N4 | Telling the flyover from the road below by air pressure; silence while unsure | yes | [engine](https://github.com/vikramma27/nearly-there/actions/runs/51808138401): level right 2,901 of 2,901 times with simulated air pressure. With a real sensor: owner |
-| N5 | 3D night city from behind the person: flyovers on pillars, glowing way, opening flight | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51835918012): a drive over Anna Flyover on GitHub's Android 16 phone, pictures looked at. On trial until N8 is done |
-| N6 | Sign card, voice in English and Tamil, notification, whole way, both people's times | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51835918012): sign, voice, whole way, both times |
-| N7 | Runs on with the screen off or another screen open; Stop sharing stays one tap away | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51835918012): the meetup screen while the directions go on, Stop sharing with one tap. An hour with the screen off: owner |
-| D1 | Redesign of all regular screens and elements, by day, by night, in Tamil and with large letters | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51835918012): every screen in Tamil, at night and with large letters, pictures looked at |
+| N5 | 3D night city from behind the person: flyovers on pillars, glowing way, opening flight | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51842006254): a drive over Anna Flyover on GitHub's Android 16 phone, pictures looked at. On trial until N8 is done |
+| N6 | Sign card, voice in English and Tamil, notification, whole way, both people's times | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51842006254): sign, voice, whole way, both times |
+| N7 | Runs on with the screen off or another screen open; Stop sharing stays one tap away | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51842006254): the meetup screen while the directions go on, Stop sharing with one tap. An hour with the screen off: owner |
+| D1 | Redesign of all regular screens and elements, by day, by night, in Tamil and with large letters | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51842006254): every screen in Tamil, at night and with large letters, pictures looked at |
 | N8 | Real drives over three real flyovers, both ways | - | owner |
 | L1 | Places and roads made anew every two hours from the newest map, compared and driven over before they are published | yes | [live data](https://github.com/vikramma27/nearly-there-app/actions/runs/51824065660): 7,453 places and 2.1 million road pieces, five minutes from the map to the published files |
-| L2 | The app fetches the newest places and roads by itself, from two sources, and refuses damaged ones | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51835918012): also when only the second address answers; damaged and much too short files are refused |
-| L3 | Dates in the app; warnings when data is old, when only an old entry knows a place, when a settled place is gone | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51835918012): the dates, a renamed place, a settled place that is gone |
+| L2 | The app fetches the newest places and roads by itself, from two sources, and refuses damaged ones | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51842006254): also when only the second address answers; damaged and much too short files are refused |
+| L3 | Dates in the app; warnings when data is old, when only an old entry knows a place, when a settled place is gone | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51842006254): the dates, a renamed place, a settled place that is gone |
 | L4 | Arrival times follow the speed really driven | yes | [engine](https://github.com/vikramma27/nearly-there/actions/runs/51823967858) |
 | L5 | Live traffic jams further ahead | no | needs the owner's decision: a free TomTom account would get to see parts of the map around the trip |
-| W1 | Watch app: every stage of the meetup, two lights around the edge | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51835918012): phone and watch together |
-| W2 | The way ahead in 3D on the wrist, next sign, distance | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51835918012): phone and watch together |
-| W3 | Buzz with its own feel for left, right, up, below | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51835918012): the buzz for the flyover was given by the watch. How it feels: owner |
-| W4 | Live from the phone within seconds; says when the phone is out of reach | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51835918012): phone and watch together, over a cable |
-| W5 | Stop sharing, I'm here, voice and end of directions from the wrist; cannot start sharing | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51835918012): Stop sharing on the watch deletes the position from the database |
+| W1 | Watch app: every stage of the meetup, two lights around the edge | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51842006254): phone and watch together |
+| W2 | The way ahead in 3D on the wrist, next sign, distance | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51842006254): phone and watch together |
+| W3 | Buzz with its own feel for left, right, up, below | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51842006254): the buzz for the flyover was given by the watch. How it feels: owner |
+| W4 | Live from the phone within seconds; says when the phone is out of reach | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51842006254): phone and watch together, over a cable |
+| W5 | Stop sharing, I'm here, voice and end of directions from the wrist; cannot start sharing | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51842006254): Stop sharing on the watch deletes the position from the database |
 | W6 | Dim screen saves battery; lights up before a turn | yes | no: only the owner's watch has a dim screen |
-| W8 | Directions on the phone open the watch app by themselves; switches in the phone's settings; nothing about a watch without one | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51835918012): the watch opened by itself; without a watch nothing is said about one |
+| W8 | Directions on the phone open the watch app by themselves; switches in the phone's settings; nothing about a watch without one | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51842006254): the watch opened by itself; without a watch nothing is said about one |
 | W7 | On the owner's Galaxy Watch 7 over Bluetooth | - | owner |
 
 ## Edge cases
@@ -84,8 +84,8 @@ Firebase project: `nearly-there-app`, Realtime Database in Singapore, guest and 
 | ID | What | Designed | Tested |
 |---|---|---|---|
 | E1 | Location denied | yes | phones |
-| E2 | Approximate location only | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51835918012), engine |
-| E3 | Permission revoked mid-trip | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51835918012), engine: position gone after 1 s |
+| E2 | Approximate location only | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51842006254), engine |
+| E3 | Permission revoked mid-trip | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51842006254), engine: position gone after 1 s |
 | E4 | GPS off, weak or jumping | yes | phones, engine |
 | E5 | Mock location | yes | phones, engine |
 | E6 | Offline mid-trip | yes | phones |
@@ -118,12 +118,13 @@ New edge cases found while building go below, from E28.
 | E28 | Guest account deleted by the 30-day clean-up while the app is still installed | yes | phones |
 | E29 | Phone with little memory cannot load all roads: use the main-roads file | yes | phones: 192 MB of memory |
 | E30 | Riding slowly past the venue must not count as arrived | yes | engine |
-| E31 | Name with invisible or text-turning characters | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51835918012) |
+| E31 | Name with invisible or text-turning characters | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51842006254) |
 | E32 | A phone whose direction sensor is stuck causes one new way after the other | yes | [engine](https://github.com/vikramma27/nearly-there/actions/runs/51823967858) |
-| E33 | A network that does not reach every server of GitHub (seen on the owner's own connection) | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51835918012): only the second address answers |
-| E34 | The connection to the database gets stuck while an invite is made | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51835918012): invites made on five phones. The stuck line itself cannot be caused on purpose |
-| E35 | "Is offline" was said in the moment a friend set off (also in 1.0) | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51835918012): the pictures of the host's phone show “Kavin has set off” and “on the way” |
-| E36 | A phone that needs seconds to draw the 3D map (opening the directions, coming back to them): the app draws the way itself until the map shows it | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51835918012): GitHub's phones draw slowly; the way was there at once, pictures looked at |
+| E33 | A network that does not reach every server of GitHub (seen on the owner's own connection) | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51842006254): only the second address answers |
+| E34 | The connection to the database gets stuck while an invite is made | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51842006254): invites made on five phones. The stuck line itself cannot be caused on purpose |
+| E35 | "Is offline" was said in the moment a friend set off (also in 1.0) | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51842006254): the pictures of the host's phone show “Kavin has set off” and “on the way” |
+| E36 | A phone that needs seconds to draw the 3D map (opening the directions, coming back to them): the app draws the way itself until the map shows it | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51842006254): GitHub's phones draw slowly; the way was there at once, pictures looked at |
+| E37 | Whoever had arrived was shown as "1 min" away, "Sharing is off" flashed up, and an older state could turn an arrival into "stopped" (also in 1.0 and 1.1.0) | yes | [phones](https://github.com/vikramma27/nearly-there/actions/runs/51842006254): "Here" on both phones after "I'm here", no "Share again"; engine: an older state cannot undo an arrival |
 
 ## Acceptance
 
