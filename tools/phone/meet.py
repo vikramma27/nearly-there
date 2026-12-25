@@ -80,7 +80,7 @@ def host():
     assert p.answer(True), "Android did not ask for the location"
     p.see("Starting point set")
     p.picture("2-create")
-    p.tap(p.aside("Café", "Theatre"))
+    p.tap("Café")
     time.sleep(max(0, began + 75 - time.time()))  # Firebase hangs up after a minute without work
     p.tap("Make the invite")
     for turned in (1, 0):  # the phone is turned while the invite is made, so the form is built anew twice

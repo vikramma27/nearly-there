@@ -167,7 +167,7 @@ private fun Times(x: Guide.State.On, friend: Triple<String, Eta?, Mode>?) {
 
 // --- the city ---
 
-private class Seen { var map: MapLibreMap? = null; var at = 0f; var scene: Picture? = null; var aim: Aim? = null; var turned = 1f; var whole = true; var began = 0L }
+private class Seen { var map: MapLibreMap? = null; var at = 0f; var scene: Picture? = null; var aim: Aim? = null; var turned = 1f; var whole = true; var began = 0L; var asked = 0L; var put = false; var idle = false; var shown: CameraPosition? = null }
 
 @Composable
 private fun City3D(on: Guide.State.On?, first: Spot?, whole: Boolean, head: Int, foot: Int, modifier: Modifier) {
@@ -176,9 +176,10 @@ private fun City3D(on: Guide.State.On?, first: Spot?, whole: Boolean, head: Int,
         MapLibre.getInstance(c)
         MapView(c, MapLibreMapOptions.createFromAttributes(c).textureMode(true).foregroundLoadColor(0xFF17153B.toInt()).camera(CameraPosition.Builder().target(first?.let { LatLng(it.lat, it.lon) }).zoom(13.5).build()).compassEnabled(false).rotateGesturesEnabled(false).tiltGesturesEnabled(false).scrollGesturesEnabled(false).zoomGesturesEnabled(false).doubleTapGesturesEnabled(false).quickZoomGesturesEnabled(false)).apply {
             onCreate(null)
+            names(c) { seen.map }; addOnDidBecomeIdleListener { if (seen.put) seen.idle = true }
             getMapAsync { m ->
                 seen.map = m; m.setMaxZoomPreference(20.0); m.setMaxPitchPreference(60.0)
-                m.setStyle(Style.Builder().fromJson(c.assets.open("drive.json").use { it.readBytes() }.decodeToString())) { st -> st.addImage("place", badge(c, Pin(Spot(0.0, 0.0), Pin.Kind.PLACE))); ready = true }
+                m.setStyle(style(c, "drive.json")) { st -> st.addImage("place", badge(c, Pin(Spot(0.0, 0.0), Pin.Kind.PLACE))); ready = true }
             }
         }
     }
@@ -209,14 +210,15 @@ private fun City3D(on: Guide.State.On?, first: Spot?, whole: Boolean, head: Int,
     LaunchedEffect(scene, part, ready) {
         if (scene == null || !ready) return@LaunchedEffect
         val t = System.nanoTime(); val at = part * 260f + 130
-        val (streets, solid) = withContext(Dispatchers.Default) { val p = scene.route.at(at); val (s, b) = scene.around(p.x, p.y, 950f); Geo.strips(scene.way.net.plane, s) to Geo.blocks(scene.way.net.plane, b) }
-        put("streets", streets); put("solid", solid); android.util.Log.i("NearlyThere", "picture: ${streets.length / 1000 + solid.length / 1000} KB in ${(System.nanoTime() - t) / 1_000_000} ms")
+        val tamil = c.resources.configuration.locales[0].language == "ta"
+        val (streets, solid, names) = withContext(Dispatchers.Default) { val p = scene.route.at(at); val (s, b) = scene.around(p.x, p.y, 950f); val n = scene.way.net.plane; Triple(Geo.strips(n, s), Geo.blocks(n, b), Geo.names(n, scene.labels(s), tamil)) }
+        put("streets", streets); put("solid", solid); put("names", names); android.util.Log.i("NearlyThere", "picture: ${streets.length / 1000 + solid.length / 1000} KB in ${(System.nanoTime() - t) / 1_000_000} ms")
     }
     val gone = on?.let { (it.now.at / 25).toInt() } ?: 0; val sign = on?.now?.sign
     LaunchedEffect(scene, gone, sign, ready) {
         if (scene == null || !ready) return@LaunchedEffect
         val (lines, blocks) = withContext(Dispatchers.Default) { val a = gone * 25f - 30; val (s, b) = scene.ahead(a, a + 1500); Geo.strips(scene.way.net.plane, s) to Geo.blocks(scene.way.net.plane, b + sign?.takeIf { it.at - a < 900 }?.let { scene.arrow(it) }.orEmpty()) }
-        put("way", lines); put("glow", blocks)
+        put("way", lines); put("glow", blocks); seen.put = true
     }
 
     // The camera and the person move with every picture of the screen, not only once a second with the satellites.
@@ -237,9 +239,11 @@ private fun City3D(on: Guide.State.On?, first: Spot?, whole: Boolean, head: Int,
             if (w <= 0 || h <= 0) return@withFrameNanos
             val behind = cam.behind(r, seen.at, g.now.speed, g.now.sign, dt)
             fun above() = cam.whole(r, seen.at, w * .74f, (h - top / d - low / d) * .74f)
-            // It opens with the whole way from above. Then the camera comes down behind the person.
-            if (seen.began == 0L) seen.began = t
-            val wantWhole = all || opening && moving && t - seen.began < 1_500_000_000L; if (!wantWhole) opening = false
+            // It opens with the whole way from above, as soon as the city is drawn, but nobody waits long for that. Then the camera comes down behind the person.
+            // Whoever comes back in the middle of the drive sees the road at once.
+            if (seen.asked == 0L) { seen.asked = t; opening = moving && g.now.at < 40 }
+            if (seen.began == 0L && (seen.idle || t - seen.asked > 2_200_000_000L)) seen.began = t
+            val wantWhole = all || opening && (seen.began == 0L || t - seen.began < 1_300_000_000L); if (!wantWhole) opening = false
             if (wantWhole != seen.whole) { seen.whole = wantWhole; seen.turned = 1 - seen.turned }
             seen.turned = if (!moving) 1f else (seen.turned + dt / if (wantWhole) 1.6f else 2.8f).coerceAtMost(1f)
             val a = if (seen.aim == null && wantWhole) above() else if (seen.turned >= 1f) (if (wantWhole) above() else behind) else if (wantWhole) Camera.between(behind, above(), seen.turned) else Camera.between(above(), behind, seen.turned)
@@ -247,8 +251,10 @@ private fun City3D(on: Guide.State.On?, first: Spot?, whole: Boolean, head: Int,
             // Behind the person the person stands low on the screen; from above the way fills the free part of it.
             val k = a.tilt / 60; val free = h - low / d; val y = ((top / d + free) / 2) * (1 - k) + (top / d + (free - top / d) * .74f) * k
             val s = g.scene.way.net.plane.spot(a.x, a.y)
-            m.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(s.lat, s.lon)).zoom(a.zoom.toDouble()).tilt(a.tilt.toDouble()).bearing(a.bearing.toDouble())
-                .padding(doubleArrayOf(0.0, if (2 * y > h) ((2 * y - h) * d).toDouble() else 0.0, 0.0, if (2 * y < h) ((h - 2 * y) * d).toDouble() else 0.0)).build()))
+            val shot = (CameraPosition.Builder().target(LatLng(s.lat, s.lon)).zoom(a.zoom.toDouble()).tilt(a.tilt.toDouble()).bearing(a.bearing.toDouble())
+                .padding(doubleArrayOf(0.0, if (2 * y > h) ((2 * y - h) * d).toDouble() else 0.0, 0.0, if (2 * y < h) ((h - 2 * y) * d).toDouble() else 0.0)).build())
+            // While nothing moves, at a red light for example, nothing is drawn anew. That spares the battery.
+            if (shot != seen.shown) { seen.shown = shot; m.moveCamera(CameraUpdateFactory.newCameraPosition(shot)) }
             val p = r.at(seen.at); val mpp = cam.metres(a.zoom); val tilt = Math.toRadians(a.tilt.toDouble()); val spin = Math.toRadians(a.bearing.toDouble())
             // The place of the person on the screen, worked out with the same camera that the map uses: 1.5 screen heights away from the middle.
             val ex = (p.x - a.x) / mpp; val ey = (p.y - a.y) / mpp; val ax = ex * cos(spin) - ey * sin(spin); val ay = ex * sin(spin) + ey * cos(spin); val far = 1.5 * h; val up = p.z.coerceAtLeast(0f) / mpp
@@ -290,9 +296,11 @@ private object Geo {
         for ((n, s) in l.withIndex()) {
             if (n > 0) append(',')
             append("""{"type":"Feature","properties":{"what":"""").append(s.what.name).append("""","wide":""").append((s.wide * 10).roundToInt() / 10f)
-            if (s.name.isNotEmpty()) append(""","name":""").append(quote(s.name))
             append("""},"geometry":{"type":"LineString","coordinates":["""); for (i in s.xy.indices step 2) { if (i > 0) append(','); at(p, s.xy[i], s.xy[i + 1]) }; append("]}}")
         }
+    }
+    fun names(p: Plane, l: List<Label>, tamil: Boolean) = all {
+        l.forEachIndexed { n, s -> if (n > 0) append(','); append("""{"type":"Feature","properties":{"look":""").append(quote("B|" + if (tamil) s.tamil.ifEmpty { s.name } else s.name)).append("""},"geometry":{"type":"Point","coordinates":"""); at(p, s.x, s.y); append("}}") }
     }
     fun blocks(p: Plane, l: List<Block>) = all {
         for ((n, b) in l.withIndex()) {

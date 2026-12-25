@@ -113,14 +113,13 @@ class Drive(private val goal: Net.Goal, start: Way) {
         val s = fork ?: return false
         if (!s.kind.levels) return false
         val t = other ?: return false
-        val m = at - s.at
-        val high = if (s.kind == Sign.Kind.UP || s.kind == Sign.Kind.DOWN) way.track.at(at).z else t.at(m).z
-        if (abs(high) < 5) { felt = 0; return false }
+        // Both roads are compared with the height of the fork itself, which may already lie on top of a flyover.
+        val from = way.track.at(s.at).z; val mine = way.track.at(at).z - from; val not = t.at(at - s.at).z - from; val apart = mine - not
+        if (abs(apart) < 5) { felt = 0; return false }
         val climbed = air.climbed(forkAt, now) ?: return false
-        val there = if (high > 0) climbed > 3.5f else climbed < -3.2f
-        val not = if (high > 0) climbed < 1.8f else climbed > -1.6f
-        val taken = s.kind == Sign.Kind.UP || s.kind == Sign.Kind.DOWN
-        if (there == taken && there != not) { sure = true; felt = 0 } else if (there != not) felt++
+        // 1 is the height of the way, 0 that of the other road. The reading comes a little late, so whoever has to climb or go down gets more time for it.
+        val k = (climbed - not) / apart; val moves = abs(mine) > abs(not)
+        if (k > if (moves) .58f else .7f) { sure = true; felt = 0 } else if (k < if (moves) .3f else .42f) felt++
         return felt >= 4
     }
 

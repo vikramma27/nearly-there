@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -200,10 +201,14 @@ fun Quiet(text: String, modifier: Modifier = Modifier, @DrawableRes pic: Int? = 
 /** One of a few tiles that stand side by side. */
 class Tile(val text: String, @DrawableRes val pic: Int?, val chosen: Boolean? = null, val enabled: Boolean = true, val onClick: () -> Unit)
 
-/** Tiles of the same size in a row. Where the letters are large there are two in a row. */
+/** Tiles of the same size in a row. Where a word would not fit into one, as with large letters or in Tamil, there are two in a row. */
 @Composable
-fun Tiles(vararg all: Tile) {
-    val each = if (LocalDensity.current.fontScale > 1.25f && all.size > 2) 2 else all.size
+fun Tiles(vararg all: Tile) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val measure = rememberTextMeasurer(); val look = type.labelMedium; val gap = 8.dp
+    val each = if (all.size <= 2) all.size else with(LocalDensity.current) {
+        val room = ((maxWidth - gap * (all.size - 1)) / all.size - 12.dp).toPx()
+        if (all.any { t -> t.text.split(' ', '-').any { measure.measure("$it-", look).size.width > room } }) 2 else all.size
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (row in all.toList().chunked(each)) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (t in row) Tile(t, Modifier.weight(1f).fillMaxHeight()); repeat(each - row.size) { Spacer(Modifier.weight(1f)) } }
     }
@@ -218,7 +223,8 @@ private fun Tile(t: Tile, modifier: Modifier) {
         border = BorderStroke(1.dp, if (on) Ink.yellow else colours.outlineVariant), shadowElevation = if (on) 4.dp else 0.dp, interactionSource = i) {
         Column(Modifier.heightIn(min = if (t.pic == null) 50.dp else 84.dp).padding(6.dp, 10.dp), Arrangement.Center, Alignment.CenterHorizontally) {
             if (t.pic != null) { Pic(t.pic, null, Modifier.size(28.dp).graphicsLayer { scaleX = hop; scaleY = hop }); Spacer(Modifier.height(6.dp)) }
-            Text(t.text, style = type.labelMedium, textAlign = TextAlign.Center)
+            // A line may end after a hyphen.
+            Text(t.text.replace("-", "-\u200B"), style = type.labelMedium, textAlign = TextAlign.Center)
         }
     }
 }
@@ -250,7 +256,8 @@ fun Toggle(title: String, @DrawableRes pic: Int, on: Boolean, text: String? = nu
     Item(title, pic, text, modifier = Modifier.toggleable(on, role = Role.Switch, onValueChange = change)) { Switch(on, null, colors = SwitchDefaults.colors(checkedTrackColor = Ink.yellow, checkedThumbColor = Ink.night, checkedBorderColor = Ink.yellow, uncheckedTrackColor = colours.surfaceVariant, uncheckedThumbColor = colours.outline, uncheckedBorderColor = colours.outline)) }
 
 @Composable fun Gap(h: Int = 16) = Spacer(Modifier.height(h.dp))
-@Composable fun Head(text: String) = Text(text, Modifier.padding(start = 2.dp, top = 26.dp, bottom = 10.dp).semantics { heading() }, style = type.titleMedium)
+/** [first] when nothing stands above it. */
+@Composable fun Head(text: String, first: Boolean = false) = Text(text, Modifier.padding(start = 2.dp, top = if (first) 0.dp else 26.dp, bottom = 10.dp).semantics { heading() }, style = type.titleMedium)
 @Composable fun Small(text: String, modifier: Modifier = Modifier) = Text(text, modifier, style = type.bodyMedium, color = colours.onSurfaceVariant)
 
 /** Something the person should know now. Read out when it appears. [strong] asks for an answer, [good] is good news. */

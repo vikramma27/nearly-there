@@ -95,7 +95,7 @@ class RealGuideTest {
     /** The same drive with the errors that a phone in a city really has. The driver keeps to the way, so any "new way" is a false alarm. */
     @Test fun `no false alarms on long drives with bad positions`() {
         var alarms = 0; var kilometres = 0.0; var levels = 0; var known = 0
-        for ((n, trip) in listOf(central to airport, airport to koyambedu, koyambedu to tambaram, tambaram to central, guindy to koyambedu).withIndex()) for (error in listOf(5f, 10f, 15f)) {
+        for ((n, trip) in listOf(central to airport, airport to koyambedu, koyambedu to tambaram, tambaram to central, guindy to koyambedu, Spot(13.0585, 80.2565) to Spot(13.0365, 80.2440)).withIndex()) for (error in listOf(5f, 10f, 15f)) {
             val net = between(trip.first, trip.second); val goal = net.goal(trip.second, Mode.CAR)!!; val w = goal.way(trip.first)!!; val d = Drive(goal, w); val r = java.util.Random(n * 100L + error.toInt())
             // Errors do not jump about, they wander.
             var ex = 0.0; var ey = 0.0; var m = 0f; var time = 0L; val here = ArrayList<String>()

@@ -56,7 +56,7 @@ fun StartPoint(nt: NearlyThere, mode: Mode, onMode: (Mode) -> Unit, start: Start
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (nt.where.allowed == Where.Allowed.NO) { problem = R.string.location_denied; forever = LOCATION.none { p -> ActivityCompat.shouldShowRequestPermissionRationale(a, p) } } else locate()
     }
-    Head(stringResource(R.string.how_travel))
+    Head(stringResource(R.string.how_travel), first = true)
     Tiles(*Mode.entries.map { m -> Tile(stringResource(word(m)), pic(m), m == mode) { onMode(m) } }.toTypedArray())
     Head(stringResource(R.string.where_from))
     problem?.let { p -> if (forever && p == R.string.location_denied) Note(stringResource(p), action = stringResource(R.string.open_settings)) { a.startActivity(settings(a)) } else Note(stringResource(p)) }

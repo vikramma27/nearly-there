@@ -261,14 +261,14 @@ check("the wrist feels it", lambda: wait("the buzz of the flyover", lambda: any(
 
 def whole():
     p.tap("See the whole way", scroll=False)
-    time.sleep(3)
+    time.sleep(6)
     p.picture("p3-whole")
     p.tap("Back behind me", scroll=False)
     p.sh("input keyevent 4")
     p.see("Back to the directions")
     p.picture("p3-meetup")
     p.tap("Back to the directions")
-    time.sleep(2)
+    time.sleep(4)
     p.picture("p4-later")
 
 

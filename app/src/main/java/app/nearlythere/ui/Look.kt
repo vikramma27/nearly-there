@@ -22,10 +22,10 @@ private val light = lightColorScheme(
 )
 /** Also for the screens that are dark in every theme, because a map of the night city belongs to them. */
 val night = darkColorScheme(
-    primary = Ink.yellow, onPrimary = Ink.night, primaryContainer = Ink.yellow, onPrimaryContainer = Ink.night, secondary = Color(0xFF6FD6AA), onSecondary = Ink.night, secondaryContainer = Color(0xFF38347A), onSecondaryContainer = Color.White,
-    background = Ink.night, onBackground = Color.White, surface = Color(0xFF1C1947), onSurface = Color.White, surfaceVariant = Color(0xFF38347A), onSurfaceVariant = Color(0xFFCFCDEB), surfaceTint = Color(0xFF29265F),
-    surfaceContainerLowest = Color(0xFF29265F), surfaceContainerLow = Color(0xFF29265F), surfaceContainer = Color(0xFF29265F), surfaceContainerHigh = Color(0xFF29265F), surfaceContainerHighest = Color(0xFF38347A),
-    error = Color(0xFFFFB4A8), onError = Color(0xFF5F0D05), outline = Color(0xFF9C99BF), outlineVariant = Color(0xFF423E85),
+    primary = Ink.yellow, onPrimary = Ink.night, primaryContainer = Ink.yellow, onPrimaryContainer = Ink.night, secondary = Color(0xFF6FD6AA), onSecondary = Ink.night, secondaryContainer = Color(0xFF3D3985), onSecondaryContainer = Color.White,
+    background = Ink.night, onBackground = Color.White, surface = Color(0xFF211E52), onSurface = Color.White, surfaceVariant = Color(0xFF3D3985), onSurfaceVariant = Color(0xFFCFCDEB), surfaceTint = Color(0xFF2E2A6A),
+    surfaceContainerLowest = Color(0xFF2E2A6A), surfaceContainerLow = Color(0xFF2E2A6A), surfaceContainer = Color(0xFF2E2A6A), surfaceContainerHigh = Color(0xFF2E2A6A), surfaceContainerHighest = Color(0xFF3D3985),
+    error = Color(0xFFFFB4A8), onError = Color(0xFF5F0D05), outline = Color(0xFF9C99BF), outlineVariant = Color(0xFF4A4592),
 )
 val ColorScheme.card get() = surfaceContainerLowest
 val ColorScheme.dark get() = surface.luminance() < .5f

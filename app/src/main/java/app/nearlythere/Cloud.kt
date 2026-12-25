@@ -12,6 +12,7 @@ import androidx.credentials.exceptions.GetCredentialException
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseException
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
@@ -23,18 +24,18 @@ import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 /** Something went wrong that the person should be told in plain words. */
 class Trouble(val kind: Kind) : Exception(kind.name) { enum class Kind { OFFLINE, BUSY, NO_SUCH_CODE, EXPIRED, TAKEN, FAILED } }
@@ -72,7 +73,12 @@ class Cloud(private val c: Context) {
 
     /** Signs in as a guest when nobody is signed in, or when the old guest account is gone: Firebase deletes guests that were away for 30 days. */
     suspend fun person(): String = limit {
-        auth.currentUser?.let { u -> try { u.getIdToken(false).await(); return@limit u.uid } catch (e: FirebaseAuthInvalidUserException) { auth.signOut() } }
+        auth.currentUser?.let { u ->
+            try { u.getIdToken(false).await(); return@limit u.uid }
+            catch (e: FirebaseAuthInvalidUserException) { auth.signOut() }
+            // Some answers of the same kind come without a class of their own.
+            catch (e: FirebaseException) { if (listOf("INVALID_REFRESH_TOKEN", "USER_NOT_FOUND", "TOKEN_EXPIRED").none { it in e.message.orEmpty() }) throw e; auth.signOut() }
+        }
         auth.signInAnonymously().await().user!!.uid
     }
 

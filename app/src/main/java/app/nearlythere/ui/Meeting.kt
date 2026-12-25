@@ -258,7 +258,7 @@ private fun Places(nt: NearlyThere, o: Session.State.Open, title: String, previe
             }
         }
 
-        Head(stringResource(R.string.fair_places))
+        Head(stringResource(R.string.fair_places), first = friend?.start != null && s?.far != true && s?.near != true && theirs.isEmpty() && mineLiked.isEmpty())
         Chips(Category.entries, { it in wanted }, { stringResource(word(it)) }, ::pic, row = true) { wanted = if (it in wanted) wanted - it else wanted + it }
         Gap(6)
         when {

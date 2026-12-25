@@ -205,6 +205,20 @@ class GuideTest {
         s.road(a, b, u, kind = 1, oneWay = true).road(u, x, v, kind = 1, level = 1, oneWay = true, flyover = "Anna Flyover").road(v, z, kind = 1, oneWay = true).road(x, d, e, kind = 2, oneWay = true).road(b, l, kind = 4, bends = listOf(-9 to 50))
         val on = way(s, s.spot(0, -1000), s.spot(0, 1499)); assertEquals(listOf(Sign.Kind.UP, Sign.Kind.UP, Sign.Kind.ARRIVE), kinds(on)); assertEquals(listOf(false, true, false), on.signs.map { it.on }); assertEquals(Side.RIGHT, on.signs[1].side)
         val off = way(s, s.spot(0, -1000), s.spot(-14, 1499)); assertEquals(listOf(Sign.Kind.UP, Sign.Kind.BELOW, Sign.Kind.ARRIVE), kinds(off)); assertEquals(listOf(false, true, false), off.signs.map { it.on }); assertEquals(Side.LEFT, off.signs[1].side)
+        // The air is compared with the height of the fork, which already lies on top. Otherwise everyone who stays up there seems to be below.
+        val stay = listOf(0 to -1000, 0 to 0, 0 to 60, 0 to 400, 0 to 700, 0 to 1490); val leave = listOf(0 to -1000, 0 to 0, 0 to 60, 0 to 400, -12 to 480, -14 to 1490)
+        for ((w, line) in listOf(on to stay, off to leave)) {
+            val t = Trip(s, w.place, s.spot(0, -1000)).go(line, height = { w.track.at(it).z }); assertTrue("no other way was needed: ${t.news}", t.news.none { it == Drive.News.NEW_WAY })
+        }
+        val wrong = Trip(s, on.place, s.spot(0, -1000)).go(leave, height = { off.track.at(it).z }); assertTrue("went down by mistake, and from there no road leads back", wrong.heard.any { it.lost })
+    }
+
+    @Test fun `street names stand beside the way, and not twice next to each other`() {
+        val s = Streets(); val a = s.place(0, 0); val b = s.place(0, 300); val c = s.place(0, 600); val d = s.place(200, 300); val e = s.place(400, 300); val f = s.place(-60, 600); val g = s.place(60, 600)
+        s.road(a, b, c, name = "Main Road").road(b, d, name = "Side Street").road(d, e, name = "Side Street").road(f, c, g, name = "Short Lane")
+        val p = Picture(way(s, s.spot(0, 0), s.spot(0, 599))); val n = p.way.net.plane; val m = s.spot(0, 300); val l = p.labels(p.around(n.x(m), n.y(m), 900f).first); val way = FloatArray(p.route.x.size * 2) { if (it and 1 == 0) p.route.x[it / 2] else p.route.y[it / 2] }
+        assertTrue("${l.map { it.name }}", l.none { it.name == "Main Road" }); assertTrue(l.any { it.name == "Side Street" })
+        for (x in l) { assertTrue("on the way", Beside.of(way, x.x, x.y).off >= 30); assertTrue("twice", l.none { it !== x && it.name == x.name && kotlin.math.hypot(it.x - x.x, it.y - x.y) < 190 }) }
     }
 
     @Test fun `one corner drawn with two bends is one turn, and a wide U-turn is one U-turn`() {

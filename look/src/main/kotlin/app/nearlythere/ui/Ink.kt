@@ -15,8 +15,11 @@ object Ink {
 }
 
 @OptIn(ExperimentalTextApi::class)
-private fun anek(w: Int, wide: Float = 100f) = Font(R.font.anek_tamil, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w), FontVariation.width(wide)))
+private fun anek(w: Int) = Font(R.font.anek_tamil, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w), FontVariation.width(100f)))
 /** One family drawn for Tamil and Latin together, so mixed lines sit well. */
 val Anek = FontFamily(anek(400), anek(600), anek(750))
-/** The same letters, broad and heavy like those on a road sign: for places, minutes and the few big words. */
-val AnekWide = FontFamily(anek(800, 116f))
+/** The same letters, broad and heavy like those on a road sign: for places, minutes and the few big words. A file of its own, because
+ * Android 8 leaves uneven gaps between the letters when it has to make this width itself. */
+val AnekWide = FontFamily(Font(R.font.anek_wide, FontWeight(800)))
+/** For names that are drawn on a map. */
+val ANEK = R.font.anek_tamil

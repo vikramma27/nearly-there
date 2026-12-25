@@ -138,7 +138,7 @@ fun Settings(nt: NearlyThere, back: () -> Unit, privacy: () -> Unit) {
     val watch by nt.wrist.watch.collectAsState(); val opens by nt.wrist.opens.collectAsState(); val buzzes by nt.wrist.buzzes.collectAsState()
     LaunchedEffect(Unit) { while (true) { nt.wrist.look(); delay(5_000) } }
     Page(stringResource(R.string.settings), back) {
-        Head(stringResource(R.string.language))
+        Head(stringResource(R.string.language), first = true)
         Tiles(Tile("English", null, !tamil) { if (Me.speak(a, "en")) a.recreate() }, Tile("தமிழ்", null, tamil) { if (Me.speak(a, "ta")) a.recreate() })
         // Someone without a watch never reads about one.
         if (watch != Wrist.Watch.NONE) {

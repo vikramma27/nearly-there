@@ -68,6 +68,40 @@ internal fun badge(c: Context, p: Pin): Bitmap {
     return b
 }
 
+/**
+ * A name on a map. The phone draws it itself, in the letters of the app, and the map gets it as a picture. So Tamil letters join as they should, names need no network,
+ * and they look the same on every phone. What comes before the bar says what the name belongs to.
+ */
+internal fun label(c: Context, id: String): Bitmap {
+    val d = c.resources.displayMetrics.density; val look = id[0]; val text = id.drop(2).trim()
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = c.resources.getFont(ANEK); fontVariationSettings = if (look == 'T') "'wght' 700" else "'wght' 550"; textAlign = Paint.Align.CENTER; strokeJoin = Paint.Join.ROUND
+        textSize = d * when (look) { 'T' -> 16f; 'P', 'B' -> 13f; else -> 12f }
+    }
+    // Streets are one line. Parts of the city may have a few.
+    val lines = ArrayList<String>()
+    if (look == 'S' || look == 'B') lines += if (text.length > 34) text.take(32).trimEnd() + "…" else text
+    else for (w in text.split(' ')) if (lines.isEmpty() || lines.last().length + w.length > 12) lines += w else lines[lines.size - 1] = lines.last() + " " + w
+    val f = p.fontMetrics; val high = (f.descent - f.ascent) * .92f; val edge = d * if (look == 'B') 9 else 3; val rim = if (look == 'B') 3 * d else 2 * d
+    val b = Bitmap.createBitmap((lines.maxOf { p.measureText(it) } + 2 * edge).toInt().coerceAtLeast(1), (high * lines.size + 2 * rim).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888); val k = Canvas(b); val x = b.width / 2f
+    if (look == 'B') { p.color = 0xD917153B.toInt(); k.drawRoundRect(0f, 0f, b.width.toFloat(), b.height.toFloat(), 9 * d, 9 * d, p) }
+    lines.forEachIndexed { i, l ->
+        val y = rim + high * i - f.ascent * .96f
+        if (look != 'B') { p.style = Paint.Style.STROKE; p.strokeWidth = 3 * d; p.color = 0xE617153B.toInt(); k.drawText(l, x, y, p); p.style = Paint.Style.FILL }
+        p.color = when (look) { 'T' -> 0xFFECEBFF; 'P' -> 0xFFB7B3E6; 'W' -> 0xFF7F9FE0; 'B' -> 0xFFE4E2FA; else -> 0xFFC4C0EF }.toInt(); k.drawText(l, x, y, p)
+    }
+    return b
+}
+
+/** Whenever the map meets a name for the first time, it asks for its picture. */
+internal fun MapView.names(c: Context, map: () -> MapLibreMap?) = addOnStyleImageMissingListener { id -> if (id.length > 2 && id[1] == '|') map()?.style?.addImage(id, label(c, id)) }
+
+/** The style of a map from the app, with names in the language of the app where the map knows them. */
+internal fun style(c: Context, file: String): Style.Builder {
+    val s = c.assets.open(file).use { it.readBytes() }.decodeToString(); val tamil = c.resources.configuration.locales[0].language == "ta"
+    return Style.Builder().fromJson(if (tamil) s.replace("[\"coalesce\",", "[\"coalesce\",[\"get\",\"name:ta\"],") else s)
+}
+
 fun firstLetter(name: String): String {
     val t = name.trim(); if (t.isEmpty()) return "?"
     // One whole written sign, so that a Tamil letter keeps its vowel mark and an emoji is not cut in half.
@@ -102,6 +136,7 @@ fun MapBox(modifier: Modifier, description: String, pins: List<Pin>, centre: Spo
             setOnTouchListener { v, _ -> v.parent.requestDisallowInterceptTouchEvent(true); false }
             addOnDidFailLoadingMapListener { broken = true; held.map?.let { m -> if (m.style == null) m.setStyle(Style.Builder().fromJson(EMPTY)) { ready = true } } }
             addOnDidFinishLoadingMapListener { full = true; broken = false }
+            names(c) { held.map }
             getMapAsync { m ->
                 held.map = m
                 m.moveCamera(CameraUpdateFactory.newLatLngZoom(centre.latLng(), zoom))
@@ -109,7 +144,7 @@ fun MapBox(modifier: Modifier, description: String, pins: List<Pin>, centre: Spo
                 // The map's makers must stay readable above the sheet.
                 val f = (foot.value * c.resources.displayMetrics.density).toInt(); val e = (8 * c.resources.displayMetrics.density).toInt()
                 m.uiSettings.setLogoMargins(e, 0, 0, f + e); m.uiSettings.setAttributionMargins(e + (92 * c.resources.displayMetrics.density).toInt(), 0, 0, f + e)
-                m.setStyle(Style.Builder().fromJson(c.assets.open("map.json").use { it.readBytes() }.decodeToString())) { ready = true }
+                m.setStyle(style(c, "map.json")) { ready = true }
                 m.addOnCameraMoveStartedListener { why -> if (why == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) free = true }
                 m.addOnCameraIdleListener { m.cameraPosition.target?.let { moved?.invoke(it.spot()) } }
             }

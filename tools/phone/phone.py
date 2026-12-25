@@ -83,6 +83,7 @@ class Phone:
                 self.hide_keyboard()  # else the finger would swipe on the keys
                 before = [w for x in ns for w in self.words(x)]
                 for up in (True, False):
+                    still = 0
                     for _ in range(12):
                         self.swipe(up)
                         ns = self.nodes()
@@ -90,7 +91,9 @@ class Phone:
                         if n is not None:
                             return n
                         now = [w for x in ns for w in self.words(x)]
-                        if now == before:
+                        # A slow test phone misses a finger now and then, so the end is reached only when nothing moves twice.
+                        still = still + 1 if now == before else 0
+                        if still == 2:
                             break
                         before = now
             if time.time() > end:
@@ -112,7 +115,8 @@ class Phone:
                 n = self._match(ns, want)
                 if n is not None:
                     return n
-                row = self._match(ns, beside) or row
+                now = self._match(ns, beside)
+                row = now if now is not None else row  # a node without children counts as false
                 y, w = (self.box(row)[1] + self.box(row)[3]) // 2, self.size[0]
                 a, b = (.85, .35) if left else (.35, .85)
                 self.sh(f"input swipe {int(w * a)} {y} {int(w * b)} {y} 300")

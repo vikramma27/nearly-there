@@ -7,7 +7,7 @@ import kotlin.math.ln
 import kotlin.math.sin
 
 /** A line on the ground. [wide] is its real width in metres. */
-class Strip(val what: What, val xy: FloatArray, val wide: Float, val name: String = "") {
+class Strip(val what: What, val xy: FloatArray, val wide: Float, val name: String = "", val tamil: String = "") {
     enum class What { STREET, ROAD, HIGHWAY, SHADOW, TUNNEL, ROUTE, ROUTE_BELOW }
 }
 
@@ -15,6 +15,9 @@ class Strip(val what: What, val xy: FloatArray, val wide: Float, val name: Strin
 class Block(val what: What, val ring: FloatArray, val base: Float, val top: Float) {
     enum class What { DECK, RAIL, PILLAR, ROUTE, ARROW }
 }
+
+/** The name of a street and where it stands. */
+class Label(val x: Float, val y: Float, val name: String, val tamil: String)
 
 /**
  * The picture for the directions: real roads as solid things. The flyover stands on pillars, the slope rises, and the way glows on top of it.
@@ -97,9 +100,30 @@ class Picture(val way: Way) {
             if (!net.usable(h, Mode.CAR) && !net.usable(h, Mode.TWO_WHEELER) && !net.usable(h xor 1, Mode.WALK)) continue
             val wide = wide(h); val l = net.level(h)
             if (l > 0) deck(net.track(listOf(h)), wide, strips, blocks)
-            else strips += Strip(if (l < 0) Strip.What.TUNNEL else if (k <= 2) Strip.What.HIGHWAY else if (k <= 4) Strip.What.ROAD else Strip.What.STREET, s, wide, net.name(h).let { n -> n.latin.ifEmpty { n.number } })
+            else strips += Strip(if (l < 0) Strip.What.TUNNEL else if (k <= 2) Strip.What.HIGHWAY else if (k <= 4) Strip.What.ROAD else Strip.What.STREET, s, wide, net.name(h).let { n -> n.latin.ifEmpty { n.number } }, net.name(h).tamil)
         }
         return strips to blocks
+    }
+
+    /** The names of the streets that are passed. None lies on the way itself, where it would cover the road, and none comes twice close together. */
+    fun labels(strips: List<Strip>): List<Label> {
+        val line = FloatArray(route.x.size * 2) { if (it and 1 == 0) route.x[it / 2] else route.y[it / 2] }; val out = ArrayList<Label>(); val used = HashMap<String, ArrayList<Label>>()
+        for ((s, long) in strips.filter { it.name.isNotEmpty() && it.what != Strip.What.TUNNEL }.map { it to length(it.xy) }.sortedByDescending { it.second }) {
+            if (long < 30) break
+            for (part in floatArrayOf(.5f, .3f, .7f)) {
+                val (x, y) = along(s.xy, long * part)
+                if (used[s.name]?.any { hypot(it.x - x, it.y - y) < 190 } == true || Beside.of(line, x, y).off < 30) continue
+                val l = Label(x, y, s.name, s.tamil); out += l; used.getOrPut(s.name) { ArrayList() } += l; break
+            }
+        }
+        return out
+    }
+
+    private fun length(xy: FloatArray): Float { var m = 0f; for (i in 2 until xy.size step 2) m += hypot(xy[i] - xy[i - 2], xy[i + 1] - xy[i - 1]); return m }
+    private fun along(xy: FloatArray, at: Float): Pair<Float, Float> {
+        var m = 0f
+        for (i in 2 until xy.size step 2) { val l = hypot(xy[i] - xy[i - 2], xy[i + 1] - xy[i - 1]); if (m + l >= at && l > 0) { val k = (at - m) / l; return xy[i - 2] + (xy[i] - xy[i - 2]) * k to xy[i - 1] + (xy[i + 1] - xy[i - 1]) * k }; m += l }
+        return xy[xy.size - 2] to xy[xy.size - 1]
     }
 
     private fun wide(h: Int): Float {
