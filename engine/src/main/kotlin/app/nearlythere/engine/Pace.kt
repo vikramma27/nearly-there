@@ -22,8 +22,9 @@ class Pace {
         if (!away) { if (metres(start, spot) > 150) away = true }
         else if (now > at) {
             val dt = (now - at) / 1000.0
-            // After a long gap nobody knows what happened in between.
-            if (dt > 180) { passed = 0.0; done = 0.0 } else { val fade = exp(-dt / FADE); passed = passed * fade + dt; done = done * fade + (left - typical) }
+            val won = left - typical
+            // After a long gap nobody knows what happened in between. A big jump is a new way, longer or shorter, and says nothing about the traffic.
+            if (dt > 180) { passed = 0.0; done = 0.0 } else if (won > -45 && won < dt * 6 + 30) { val fade = exp(-dt / FADE); passed = passed * fade + dt; done = done * fade + won }
         }
         at = now; left = typical
     }

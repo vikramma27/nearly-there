@@ -73,14 +73,14 @@ class Guide(private val app: NearlyThere) {
     /** When the map was like the roads that were opened last. */
     var roadsAt = 0L; private set
     /** Fetches the newest roads of the way while there is still time and a network. */
-    suspend fun ready(from: Spot, to: Spot, m: Mode) { if (m != Mode.TRANSIT) try { prepare(from, to, m) } catch (e: Exception) { if (e is CancellationException) throw e; Log.w("NearlyThere", "directions not ready: $e") } catch (e: OutOfMemoryError) { Log.w("NearlyThere", "directions: no room") } }
+    suspend fun ready(from: Spot, to: Spot, m: Mode) { if (m != Mode.TRANSIT) try { prepare(from, to, m, 60_000) } catch (e: Exception) { if (e is CancellationException) throw e; Log.w("NearlyThere", "directions not ready: $e") } catch (e: OutOfMemoryError) { Log.w("NearlyThere", "directions: no room") } }
 
     /** Opens the roads between here and there. */
-    internal suspend fun prepare(from: Spot, to: Spot, mode: Mode): Net.Goal? = withContext(Dispatchers.Default) {
+    internal suspend fun prepare(from: Spot, to: Spot, mode: Mode, patience: Long = 8_000): Net.Goal? = withContext(Dispatchers.Default) {
         val t = System.nanoTime()
         val rough = app.data.roads().await()?.to(to, mode)?.way(from).orEmpty()
         val spots = (if (rough.size > 1) rough else (0..20).map { Spot(from.lat + (to.lat - from.lat) * it / 20, from.lon + (to.lon - from.lon) * it / 20) }) + from + to
-        val (net, at) = app.live.around(file, spots, from); roadsAt = at
+        val (net, at) = app.live.around(file, spots, from, patience); roadsAt = at
         net.goal(to, mode).also { Log.i("NearlyThere", "directions: ${net.roads} roads ready in ${(System.nanoTime() - t) / 1_000_000} ms") }
     }
 }

@@ -20,6 +20,10 @@ class PaceTest {
         t.go(20.0, 1.0); assertTrue("${t.p.factor}", t.p.factor < 1.1)
     }
 
+    @Test fun `another way is not a jam`() {
+        val t = Trip(1500.0).go(8.0, 1.0); t.left += 400; t.go(.1, 1.0); assertEquals(1.0, t.p.factor, .06); t.left -= 700; t.go(.1, 1.0); assertEquals(1.0, t.p.factor, .06)
+    }
+
     @Test fun `one red light changes little`() { val t = Trip(1500.0).go(8.0, 1.0); val before = t.shown(); t.go(1.5, 0.0); assertTrue("$before ${t.shown()}", t.shown() - before in 0..240) }
 
     @Test fun `who has not left yet is not in traffic`() { val p = Pace(); for (i in 0..200) p.take(Spot(13.0, 80.0), 1200, i * 5000L); assertEquals(1.0, p.factor, 0.0); assertEquals(1200, p.real(1200)) }

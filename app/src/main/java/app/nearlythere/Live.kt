@@ -109,14 +109,14 @@ class Live(private val app: NearlyThere) {
 
     /**
      * The roads for directions around these spots, as new as they can be had, and when the map was like that. Only the squares that have changed are fetched.
-     * Old and new squares are never mixed, because a road may cross from one to the other.
+     * Old and new squares are never mixed, because a road may cross from one to the other. After [patience] milliseconds it goes on with what is here.
      */
-    suspend fun around(base: NetFile, spots: List<Spot>, origin: Spot): Pair<Net, Long> = withContext(Dispatchers.IO) {
+    suspend fun around(base: NetFile, spots: List<Spot>, origin: Spot, patience: Long): Pair<Net, Long> = withContext(Dispatchers.IO) {
         val t = System.nanoTime(); look()
         val saved = File(dir, "squares.idx"); val savedAt = if (saved.exists()) prefs.getLong("index", 0) else 0L
         val n = news?.takeIf { it.at > maxOf(own, savedAt) }
         if (n != null) try {
-            return@withContext withTimeout(12_000) {
+            return@withContext withTimeout(patience) {
                 val i = n.files.getValue("index"); val b = get(n, i); val file = NetFile.live(b, ::kept); val g = n.files.getValue("guide")
                 val four = Semaphore(4); val miss = file.needed(spots).filter { !has(base, it) }
                 coroutineScope { for (q in miss) launch { four.withPermit { val x = any(n) { s -> get(s + g.name, q.packed, from = q.offset).also { if (NetFile.sum(it) != q.sum) throw IOException("damaged square") } }; put(x, square(q)) } } }
