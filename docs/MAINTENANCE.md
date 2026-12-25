@@ -18,6 +18,10 @@ People get no automatic update. They download the app again from the landing pag
 - Never invent a place, time, price or coordinate. Unknown stays empty.
 - Checks grow old. Look at each city again after 12 months.
 
+## The live map
+
+`app/src/main/assets/map.json` is the style of the night city: colours, widths of roads, which names are shown from which zoom. The streets themselves come from OpenFreeMap's `planet` tiles. Names use Latin letters only, because the map library cannot join Tamil ones.
+
 ## Free limits
 
 | Limit | What happens | What to do |

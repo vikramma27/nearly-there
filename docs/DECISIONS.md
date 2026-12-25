@@ -4,6 +4,11 @@ Newest first. "Owner" means the owner decided. "Proposed" needs the owner's appr
 
 | Date | Decision | By | Why |
 |---|---|---|---|
+| 25 Dec 2026 | All regular screens and elements are redesigned before 1.1 is published | Owner | "You have not revamped that tasteful revamp for our gui and ui elements right so don't forget that before shipping" |
+| 25 Dec 2026 | When directions start on the phone, the watch opens them by itself, with switches for it in the phone's settings. Without a watch the app never mentions one | Owner | "currently google maps handle it right after clicking navigate it moves to watch and also lets controls in it's mobile app right that same behaviour is recommended, if no watch is detected and our app can behave as it is as normal as other apps does" |
+| 25 Dec 2026 | One road with a person at each end and the place between them shows how fair a place is, on every card and during the trip | Agent | Two bars had to be read and compared. A pin in the middle is understood at once |
+| 25 Dec 2026 | The live map has its own style of a night city, by day too. Its street names are in Latin letters | Agent | It belongs to the same picture as the rest of the app. The map library cannot join Tamil letters correctly |
+| 25 Dec 2026 | Someone who is already on a flyover hears "stay on" or "leave the flyover", not "take the flyover" | Agent | Anna Flyover parts on its top; the first test drive said "take the flyover" to someone who was up there |
 | 25 Dec 2026 | Version 1.1 gets the app's own directions in 3D and an app for the Galaxy Watch 7. The hand-off to the person's maps app stays beside them | Owner | "Also ensure this 3d immersive impressive polished navigation is ensured in our app and real time sync with my owned samsung galaxy watch 7, create that watch app as well." |
 | 25 Dec 2026 | Version 1.0 is published first, as soon as all its tests pass, and 1.1 is built on the branch `guide` | Agent | A tested version is out while the bigger one is built |
 | 25 Dec 2026 | The road file for directions has 15.9 MB, above the limit of 10 MB that `GUIDANCE.md` had set | Agent | It holds every street of Tamil Nadu with bends, names, heights and forbidden turns. Leaving out detail in streets saved only 0.7 MB |

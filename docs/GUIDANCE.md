@@ -24,7 +24,7 @@ Counted with `tools/data/forks.py` on the Tamil Nadu extract of 25 December 2026
 
 ## The idea: up or below, not left or right
 
-1. **The sign.** One yellow card with two roads in it. The one to take is thick with an arrow, the other pale. It reads at a glance: *Take the flyover* or *Stay below*. The flyover's name if the map has it, then which of the two roads: right-hand or left-hand.
+1. **The sign.** One yellow card with two roads in it. The one to take is thick with an arrow, the other pale. It reads at a glance: *Take the flyover* or *Stay below*. The flyover's name if the map has it, then which of the two roads: right-hand or left-hand. Some flyovers part on their top, like Anna Flyover in Chennai. Someone who is already up there reads *Stay on the flyover* or *Leave the flyover*, and in an underpass likewise.
 2. **The fork, drawn on purpose.** From 300 m before the fork the view goes low behind the person. The flyover rises, with pillars and a shadow, and the road below is moved aside so that the fork is plain to see. Only the way to take glows.
 3. **The voice.** Three times: about 800 m before, about 300 m before, and at the fork. Always the same words, up or below. The warning against the wrong road comes first: "Do not go up. Stay below the flyover." Spoken by the phone itself, in Tamil or English, without a network.
 4. **Quiet in between.** A card for every bend teaches people to ignore cards. Only forks, real turns and U-turns speak.

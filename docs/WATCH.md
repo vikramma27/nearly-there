@@ -25,6 +25,10 @@ It asks for the address and the code, then for the second address on the screen 
 
 Switch **Wireless debugging** and **ADB debugging** off again. They are not needed any more, and an open debugging port is a risk. The app stays.
 
+## It opens by itself
+
+Tap **Directions** on the phone, and the watch opens them, as with Google Maps. On the phone, **Settings > Your watch** has two switches: one for opening by itself, one for the buzz before a turn. During directions there is also a small watch button at the top of the phone's screen, which brings the app back on the watch. Without a watch none of this is shown.
+
 ## What the watch does
 
 | When | The watch shows |

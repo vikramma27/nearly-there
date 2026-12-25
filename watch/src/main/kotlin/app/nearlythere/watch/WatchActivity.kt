@@ -52,6 +52,7 @@ import app.nearlythere.engine.Caller
 import app.nearlythere.engine.Eta
 import app.nearlythere.engine.Glance
 import app.nearlythere.ui.Anek
+import app.nearlythere.ui.AnekWide
 import app.nearlythere.ui.Ink
 import app.nearlythere.ui.SignPic
 import kotlinx.coroutines.delay
@@ -92,6 +93,8 @@ class WatchActivity : ComponentActivity() {
 
 // Tamil letters need more height than Latin ones.
 private fun style(size: Int, line: Int, weight: Int = 600, ink: Color = Color.White) = TextStyle(ink, size.sp, FontWeight(weight), fontFamily = Anek, lineHeight = line.sp, textAlign = TextAlign.Center)
+/** Broad like on a road sign, for the few things read in passing. */
+private fun wide(size: Int, line: Int, ink: Color = Color.White) = style(size, line, 800, ink).copy(fontFamily = AnekWide)
 private val soft = Color(0xFFCFCDEB)
 
 @Composable
@@ -117,8 +120,8 @@ private fun Face(line: Line, asleep: Boolean) {
                     when (k) {
                         Kind.WAY -> if (g != null) Road(c, g, turn, seen!!.at, asleep)
                         Kind.RACE -> if (g != null) Racing(c, g, race, asleep)
-                        Kind.HERE -> if (g != null) { Burst(false, asleep); Column(Modifier.fillMaxWidth(.76f).padding(top = 58.dp), horizontalAlignment = Alignment.CenterHorizontally) { Say(c.getString(R.string.here), style(22, 32, 750, Ink.yellow)); Say(g.line, style(14, 21, 400, soft), lines = 3) } }
-                        Kind.BOTH -> if (g != null) { Burst(true, asleep); Column(Modifier.fillMaxWidth(.76f).padding(top = 58.dp), horizontalAlignment = Alignment.CenterHorizontally) { Say(c.getString(R.string.both), style(24, 35, 750, Ink.yellow)); Say(g.place, style(14, 21, 400, soft)) } }
+                        Kind.HERE -> if (g != null) { Burst(false, asleep); Column(Modifier.fillMaxWidth(.76f).padding(top = 58.dp), horizontalAlignment = Alignment.CenterHorizontally) { Say(c.getString(R.string.here), wide(21, 31, Ink.yellow)); Say(g.line, style(14, 21, 400, soft), lines = 3) } }
+                        Kind.BOTH -> if (g != null) { Burst(true, asleep); Column(Modifier.fillMaxWidth(.76f).padding(top = 58.dp), horizontalAlignment = Alignment.CenterHorizontally) { Say(c.getString(R.string.both), wide(23, 34, Ink.yellow)); Say(g.place, style(14, 21, 400, soft)) } }
                         Kind.NOTE -> Note(c, reach, g.takeIf { !gone }, asleep)
                     }
                     if (gone && k != Kind.NOTE) Say(c.getString(R.string.no_phone), style(12, 18, 600, Ink.night), Modifier.align(Alignment.TopCenter).padding(top = 34.dp).clip(RoundedCornerShape(9.dp)).background(Ink.yellow).padding(8.dp, 1.dp), 1)
@@ -154,7 +157,7 @@ private fun Road(c: Context, g: Glance, turn: Glance.Turn?, at: Long, asleep: Bo
     Way3D(t, at, asleep)
     Column(Modifier.fillMaxSize().padding(top = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Say(clock(c), style(12, 17, 600, soft), lines = 1)
-        Row(verticalAlignment = Alignment.CenterVertically) { SignPic(t.kind, t.exit, Modifier.size(42.dp), Color.White); Spacer(Modifier.width(7.dp)); Say(distance(c, Caller.round(t.metres.toFloat())), style(27, 38, 750, if (asleep) Color.White else Ink.yellow), lines = 1) }
+        Row(verticalAlignment = Alignment.CenterVertically) { SignPic(t.kind, t.exit, Modifier.size(42.dp), Color.White); Spacer(Modifier.width(7.dp)); Say(distance(c, Caller.round(t.metres.toFloat())), wide(26, 37, if (asleep) Color.White else Ink.yellow), lines = 1) }
         Say(t.words, style(15, 21), Modifier.fillMaxWidth(.84f))
         if (t.detail.isNotEmpty()) Say(t.detail, style(12, 18, 400, soft), Modifier.fillMaxWidth(.84f), 1)
     }
@@ -170,7 +173,7 @@ private fun Racing(c: Context, g: Glance, race: Race, asleep: Boolean) {
     Lights(race.part(true, g.mine), race.part(false, g.theirs), g.how, asleep)
     Column(Modifier.fillMaxWidth(.66f).padding(top = 20.dp).semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
         Say(g.friend, style(15, 22, 600, if (asleep) Color.White else Color(0xFFFF9A87)), lines = 1)
-        Row(verticalAlignment = Alignment.Bottom) { Say(g.theirs?.let { if (g.how == Glance.How.ARRIVED) "✓" else "${it.minutes}" } ?: "–", style(44, 52, 750), lines = 1); if (g.theirs != null && g.how != Glance.How.ARRIVED) Say(c.getString(R.string.min), style(15, 22, 600, soft), Modifier.padding(start = 4.dp, bottom = 7.dp), 1) }
+        Row(verticalAlignment = Alignment.Bottom) { Say(g.theirs?.let { if (g.how == Glance.How.ARRIVED) "✓" else "${it.minutes}" } ?: "–", wide(44, 52), lines = 1); if (g.theirs != null && g.how != Glance.How.ARRIVED) Say(c.getString(R.string.min), style(15, 22, 600, soft), Modifier.padding(start = 4.dp, bottom = 7.dp), 1) }
         Say(g.line, style(12, 18, 400, soft))
         Spacer(Modifier.height(5.dp))
         Row(verticalAlignment = Alignment.CenterVertically) { Say(c.getString(R.string.you), style(13, 19, 600, Ink.yellow), lines = 1); Spacer(Modifier.width(7.dp)); Say(g.mine?.let { "${it.minutes} ${c.getString(R.string.min)}" } ?: "–", style(15, 21), lines = 1) }

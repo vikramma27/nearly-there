@@ -61,6 +61,7 @@ Firebase project: `nearly-there-app`, Realtime Database in Singapore, guest and 
 | N5 | 3D night city from behind the person: flyovers on pillars, glowing way, opening flight | yes | no |
 | N6 | Sign card, voice in English and Tamil, notification, whole way, both people's times | yes | no |
 | N7 | Runs on with the screen off or another screen open; Stop sharing stays one tap away | yes | no |
+| D1 | Redesign of all regular screens and elements, by day, by night, in Tamil and with large letters | yes | no |
 | N8 | Real drives over three real flyovers, both ways | - | owner |
 | W1 | Watch app: every stage of the meetup, two lights around the edge | yes | no |
 | W2 | The way ahead in 3D on the wrist, next sign, distance | yes | no |
@@ -68,6 +69,7 @@ Firebase project: `nearly-there-app`, Realtime Database in Singapore, guest and 
 | W4 | Live from the phone within seconds; says when the phone is out of reach | yes | no |
 | W5 | Stop sharing, I'm here, voice and end of directions from the wrist; cannot start sharing | yes | no |
 | W6 | Dim screen saves battery; lights up before a turn | yes | no |
+| W8 | Directions on the phone open the watch app by themselves; switches in the phone's settings; nothing about a watch without one | yes | no |
 | W7 | On the owner's Galaxy Watch 7 over Bluetooth | - | owner |
 
 ## Edge cases
