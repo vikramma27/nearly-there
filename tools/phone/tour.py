@@ -34,6 +34,8 @@ def looks(name, down=True):
     dress()
 
 
+# The stand-in database tells the phone to come back to 127.0.0.1, which on the phone is the phone. The second meetup needs that way as well.
+p.adb("reverse", "tcp:9000", "tcp:9000")
 f = friend()
 p.at = CENTRAL
 p.start_as("Meena", link=f"nearlythere://join/m/{f.host(T_NAGAR, 'MALL')}")
