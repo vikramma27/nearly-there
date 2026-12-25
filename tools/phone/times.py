@@ -8,27 +8,9 @@ import time
 
 import meet
 from friend import owner
-from meet import CENTRAL, T_NAGAR, friend, ok, p, wait
+from meet import T_NAGAR, friend, ok, p, together, wait
 
 MIN = 60_000
-
-
-def together(f, night=False):
-    """A meetup of both, from the link to the settled place. Returns the app's person."""
-    p.at = CENTRAL
-    p.start_as("Meena", link=f"nearlythere://join/m/{f.host(T_NAGAR, 'MALL')}", night=night)
-    p.see("How are you travelling?", 40)
-    me = f.other()
-    p.tap("Use my location")
-    p.answer(True, 6)
-    p.see("Starting point set")
-    p.tap("Show fair places")
-    p.see(re.compile("^Like "), 60)
-    place = {"id": "n5555555555", "n": "Test place", "lat": 13.0850, "lon": 80.2790}
-    f.like(place)
-    p.tap(re.compile("^Like Test place"))
-    p.see("It's settled")
-    return me
 
 
 def age(f, minutes):

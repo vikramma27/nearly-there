@@ -2,8 +2,8 @@
 
 Update this file whenever something changes. A box is ticked only when its test has passed, with a link to the run.
 
-**Now:** app shell and Firebase access. Engine (41 tests) and database rules (14 tests) pass on GitHub.
-**Next:** publish the rules, then the meetup flow.
+**Now:** the whole app is built. Engine and rules tests pass; whole meetups are being tried on GitHub's phones for the first time.
+**Next:** fix what those tests find, then publish the landing page and the APK.
 
 Firebase project: `nearly-there-app`, Realtime Database in Singapore, guest and Google sign-in on, guests deleted after 30 days, no analytics.
 **Last updated:** 25 December 2026
@@ -33,58 +33,58 @@ Firebase project: `nearly-there-app`, Realtime Database in Singapore, guest and 
 
 | ID | What | Priority | Built | Tested |
 |---|---|---|---|---|
-| R1 | Google or guest, upgrade later | Must | no | no |
-| R2 | Create, invite, join, cancel, leave | Must | no | no |
-| R3 | Eight categories | Must | no | no |
-| R4 | Fair ranking | Must | no | no |
-| R5 | Venue card | Must | no | no |
-| R6 | Like, suggest, confirm, reopen | Must | no | no |
-| R7 | Live map and Stop | Must | no | no |
-| R8 | Alerts | Must | no | no |
-| R9 | Navigation hand-off | Must | no | no |
-| R10 | Delete account and data | Must | no | no |
-| R11 | English, Tamil, Tanglish search | Should | no | no |
-| R12 | Favourites and history on phone | Should | no | no |
-| R13 | Travel modes | Should | no | no |
+| R1 | Google or guest, upgrade later | Must | yes | no |
+| R2 | Create, invite, join, cancel, leave | Must | yes | no |
+| R3 | Eight categories | Must | yes | no |
+| R4 | Fair ranking | Must | yes | no |
+| R5 | Venue card | Must | yes | no |
+| R6 | Like, suggest, confirm, reopen | Must | yes | no |
+| R7 | Live map and Stop | Must | yes | no |
+| R8 | Alerts | Must | yes | no |
+| R9 | Navigation hand-off | Must | yes | no |
+| R10 | Delete account and data | Must | yes | no |
+| R11 | English, Tamil, Tanglish search | Should | yes | no |
+| R12 | Favourites and history on phone | Should | yes | no |
+| R13 | Travel modes | Should | yes | no |
 
 ## Edge cases
 
 | ID | What | Designed | Tested |
 |---|---|---|---|
-| E1 | Location denied | no | no |
-| E2 | Approximate location only | no | no |
-| E3 | Permission revoked mid-trip | no | no |
-| E4 | GPS off, weak or jumping | no | no |
-| E5 | Mock location | no | no |
-| E6 | Offline mid-trip | no | no |
-| E7 | App killed or battery saver | no | no |
-| E8 | Process death, reboot, update | no | no |
-| E9 | Notifications denied | no | no |
-| E10 | Wrong device clock | no | no |
-| E11 | Link opened without the app | no | no |
-| E12 | Third person, expired, reused, invalid link | no | no |
-| E13 | Host cancels or someone leaves | no | no |
-| E14 | Own link, or two devices | no | no |
-| E15 | Guest never joins | no | no |
-| E16 | Starts under 500 m apart | no | no |
-| E17 | Starts over 60 km apart | no | no |
-| E18 | No venues found | no | no |
-| E19 | Both like different venues | no | no |
-| E20 | Simultaneous likes or confirms | no | no |
-| E21 | Venue closed or hours unknown | no | no |
-| E22 | Across water or rail | no | no |
-| E23 | Routing or venue service down | no | no |
-| E24 | Connection cap reached | no | no |
-| E25 | Expires mid-trip | no | no |
-| E26 | No maps app | no | no |
-| E27 | Large font, TalkBack, dark, Tamil | no | no |
+| E1 | Location denied | yes | no |
+| E2 | Approximate location only | yes | no |
+| E3 | Permission revoked mid-trip | yes | no |
+| E4 | GPS off, weak or jumping | yes | no |
+| E5 | Mock location | yes | no |
+| E6 | Offline mid-trip | yes | no |
+| E7 | App killed or battery saver | yes | no |
+| E8 | Process death, reboot, update | yes | no |
+| E9 | Notifications denied | yes | no |
+| E10 | Wrong device clock | yes | no |
+| E11 | Link opened without the app | yes | no |
+| E12 | Third person, expired, reused, invalid link | yes | no |
+| E13 | Host cancels or someone leaves | yes | no |
+| E14 | Own link, or two devices | yes | no |
+| E15 | Guest never joins | yes | no |
+| E16 | Starts under 500 m apart | yes | no |
+| E17 | Starts over 60 km apart | yes | no |
+| E18 | No venues found | yes | no |
+| E19 | Both like different venues | yes | no |
+| E20 | Simultaneous likes or confirms | yes | no |
+| E21 | Venue closed or hours unknown | yes | no |
+| E22 | Across water or rail | yes | no |
+| E23 | Routing or venue service down | yes | no |
+| E24 | Connection cap reached | yes | no |
+| E25 | Expires mid-trip | yes | no |
+| E26 | No maps app | yes | no |
+| E27 | Large font, TalkBack, dark, Tamil | yes | no |
 
 New edge cases found while building go below, from E28.
 
 | ID | What | Designed | Tested |
 |---|---|---|---|
-| E28 | Guest account deleted by the 30-day clean-up while the app is still installed | no | no |
-| E29 | Phone with little memory cannot load all roads: use the main-roads file | no | no |
+| E28 | Guest account deleted by the 30-day clean-up while the app is still installed | yes | no |
+| E29 | Phone with little memory cannot load all roads: use the main-roads file | yes | no |
 | E30 | Riding slowly past the venue must not count as arrived | yes | engine test |
 | E31 | Name with invisible or text-turning characters | yes | no |
 
@@ -105,8 +105,8 @@ New edge cases found while building go below, from E28.
 
 | City | Checked online | Verified in person |
 |---|---|---|
-| Chennai | 0 | 0 |
-| Coimbatore | 0 | 0 |
-| Madurai | 0 | 0 |
-| Tiruchirappalli | 0 | 0 |
-| Salem | 0 | 0 |
+| Chennai | 63 | 0 |
+| Coimbatore | 46 | 0 |
+| Madurai | 39 | 0 |
+| Tiruchirappalli | 26 | 0 |
+| Salem | 24 | 0 |

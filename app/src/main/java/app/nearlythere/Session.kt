@@ -211,7 +211,11 @@ class Session(private val app: NearlyThere) {
         else if (mine.device == me.device && mine.trip == Trip.SHARING && !_sharing.value)
             // The app was closed or the phone restarted while sharing. The friend is told, and only a tap starts it again.
             cloud.send("meetups/${m.id}/people/$uid/trip" to (if (app.where.allowed == Where.Allowed.NO) Trip.NO_PERMISSION else Trip.STOPPED).name)
-        else if (mine.device != me.device && _sharing.value) { _sharing.value = false; TripService.stop(app) }
+        else if (mine.device != me.device && _sharing.value) {
+            // Another phone of the same person took over. The last position of this one must not stay behind.
+            _sharing.value = false; this.mine.value = Mine(null, null, false, false); TripService.stop(app)
+            cloud.send("live/${m.id}/$uid" to null)
+        }
         // Both like one and the same place: that settles it. Both phones may write; the database takes the first and refuses the second.
         if (m.venue == null && m.guest != null) (m.choice(uid) as? Choice.Agreed)?.let { a -> m.likes[uid]?.firstOrNull { it.id == a.id }?.let { settle(m.id, it) } }
         look()

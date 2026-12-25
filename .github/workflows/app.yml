@@ -91,10 +91,11 @@ jobs:
         with: { name: "pictures-${{ matrix.api }}-${{ matrix.test }}", path: pictures, retention-days: 7, if-no-files-found: ignore }
 
   times:
-    name: phone (36, times and faults)
+    name: phone (36, ${{ matrix.test }})
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { test: [times, faults] } }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -116,11 +117,11 @@ jobs:
           profile: pixel_4
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: python3 tools/phone/times.py apk/app-trial.apk pictures
+          script: python3 tools/phone/${{ matrix.test }}.py apk/app-trial.apk pictures
         env: { TRIAL: "1" }
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: pictures-times, path: pictures, retention-days: 7, if-no-files-found: ignore }
+        with: { name: "pictures-${{ matrix.test }}", path: pictures, retention-days: 7, if-no-files-found: ignore }
 
   two:
     name: two phones

@@ -50,6 +50,24 @@ def towards(a, b, part):
     return a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part
 
 
+def together(f, night=False):
+    """A meetup of both, from the link to the settled place. For the trial tests. Returns the app's person."""
+    p.at = CENTRAL
+    p.start_as("Meena", link=f"nearlythere://join/m/{f.host(T_NAGAR, 'MALL')}", night=night)
+    p.see("How are you travelling?", 40)
+    me = f.other()
+    p.tap("Use my location")
+    p.answer(True, 6)
+    p.see("Starting point set")
+    p.tap("Show fair places")
+    p.see(re.compile("^Like "), 60)
+    place = {"id": "n5555555555", "n": "Test place", "lat": 13.0850, "lon": 80.2790}
+    f.like(place)
+    p.tap(re.compile("^Like Test place"))
+    p.see("It's settled")
+    return me
+
+
 def host():
     p.at = CENTRAL
     p.start_as("Meena")
