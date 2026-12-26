@@ -107,6 +107,39 @@
       }
     },
 
+    "owners": { ".read": false, ".write": false },
+
+    "seen": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "d": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() * 86400000 <= now + 19800000 && (newData.val() + 1) * 86400000 > now + 19800000" },
+        "m": { ".validate": "newData.isNumber() && newData.val() >= 202612 && newData.val() <= 209912 && (!data.exists() || newData.val() >= data.val())" },
+        "g": { ".validate": "newData.val() === true" },
+        "l": { ".validate": "newData.isString() && newData.val().length === 20" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "counts": {
+      ".read": "auth != null && root.child('owners/' + auth.uid).val() === true",
+      "$d": {
+        "people": { ".write": "auth != null && newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1 && ('' + newData.parent().parent().parent().child('seen/' + auth.uid).child('d').val()) === $d && root.child('seen/' + auth.uid).child('d').val() !== newData.parent().parent().parent().child('seen/' + auth.uid).child('d').val()" },
+        "new": { ".write": "auth != null && newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1 && ('' + newData.parent().parent().parent().child('seen/' + auth.uid).child('d').val()) === $d && !root.child('seen/' + auth.uid).child('d').exists()" },
+        "google": { ".write": "auth != null && newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1 && ('' + newData.parent().parent().parent().child('seen/' + auth.uid).child('d').val()) === $d && newData.parent().parent().parent().child('seen/' + auth.uid).child('g').val() === true && root.child('seen/' + auth.uid).child('g').val() !== true" },
+        "met": { ".write": "auth != null && newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1 && ('' + newData.parent().parent().parent().child('seen/' + auth.uid).child('d').val()) === $d && newData.parent().parent().parent().child('seen/' + auth.uid).child('l').isString() && newData.parent().parent().parent().child('seen/' + auth.uid).child('l').val() !== root.child('seen/' + auth.uid).child('l').val() && root.child('meetups/' + newData.parent().parent().parent().child('seen/' + auth.uid).child('l').val() + '/host').val() === auth.uid && root.child('meetups/' + newData.parent().parent().parent().child('seen/' + auth.uid).child('l').val() + '/people/' + auth.uid + '/trip').val() === 'ARRIVED'" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "months": {
+      ".read": "auth != null && root.child('owners/' + auth.uid).val() === true",
+      "$m": {
+        "people": { ".write": "auth != null && newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1 && ('' + newData.parent().parent().parent().child('seen/' + auth.uid).child('m').val()) === $m && root.child('seen/' + auth.uid).child('m').val() !== newData.parent().parent().parent().child('seen/' + auth.uid).child('m').val()" },
+        "$other": { ".validate": false }
+      }
+    },
+
     "$other": { ".read": false, ".write": false }
   }
 }

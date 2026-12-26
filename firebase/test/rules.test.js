@@ -2,7 +2,8 @@
 import { test, before, beforeEach, after } from "node:test";
 import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertFails as no, assertSucceeds as yes } from "@firebase/rules-unit-testing";
-import { ref, get, set, update, remove, serverTimestamp } from "firebase/database";
+import assert from "node:assert/strict";
+import { ref, get, set, update, remove, serverTimestamp, increment } from "firebase/database";
 
 const M = "abcdefghij0123456789", CODE = "ABCD2345", HOUR = 3600e3;
 const cafe = { n: "Cafe", lat: 13.082680, lon: 80.270718 }, park = { n: "Park", lat: 13.05, lon: 80.25 };
@@ -132,4 +133,51 @@ test("R10 own data can be deleted after the end too", async () => {
 test("arrival uses the server's clock", async () => {
   await given(riding); const p = `meetups/${M}/people/host`;
   await no(update(at(host, p), { trip: "ARRIVED", arrivedAt: Date.now() - HOUR })); await yes(update(at(host, p), { trip: "ARRIVED", arrivedAt: serverTimestamp() })); await no(update(at(host, p), { trip: "FLYING" }));
+});
+
+// --- the anonymous totals ---
+
+const DAY = Math.floor((Date.now() + 19800e3) / 86400e3), MONTH = 202612;
+const first = (u, x = {}) => ({ [`seen/${u}/d`]: DAY, [`seen/${u}/m`]: MONTH, [`counts/${DAY}/people`]: increment(1), [`counts/${DAY}/new`]: increment(1), [`months/${MONTH}/people`]: increment(1), ...x });
+const total = async p => { let v; await env.withSecurityRulesDisabled(async c => { v = (await get(at(c.database(), p))).val(); }); return v; };
+
+test("everybody counts once a day, and each one adds exactly one", async () => {
+  await yes(update(at(host), first("host"))); await yes(update(at(guest), first("guest")));
+  assert.deepEqual(await total(`counts/${DAY}`), { people: 2, new: 2 }); assert.equal(await total(`months/${MONTH}/people`), 2);
+  await no(update(at(host), first("host")));
+  await no(update(at(host), { [`counts/${DAY}/people`]: increment(1) }));
+  await no(update(at(thief), { ...first("thief"), [`counts/${DAY}/people`]: increment(50) }));
+  await no(update(at(thief), first("guest"))); await no(update(at(nobody), first("nobody")));
+  await no(set(at(thief, `counts/${DAY}/people`), 1000)); await no(remove(at(thief, "counts")));
+  assert.equal(await total(`counts/${DAY}/people`), 2);
+});
+
+test("another day comes, the same person counts again but is not new", async () => {
+  await env.withSecurityRulesDisabled(c => set(at(c.database(), "seen/host"), { d: DAY - 1, m: MONTH }));
+  await no(update(at(host), first("host")));
+  await yes(update(at(host), { "seen/host/d": DAY, [`counts/${DAY}/people`]: increment(1) }));
+  for (const d of [DAY - 1, DAY + 1]) await no(update(at(thief), { "seen/thief/d": d, [`counts/${d}/people`]: increment(1) }));
+});
+
+test("Google counts once", async () => {
+  const g = { "seen/host/g": true, [`counts/${DAY}/google`]: increment(1) };
+  await yes(update(at(host), first("host", g))); await no(update(at(host), g));
+});
+
+test("a finished meetup counts once, and only from its host who has arrived", async () => {
+  const met = u => ({ [`seen/${u}/l`]: M, [`counts/${DAY}/met`]: increment(1) });
+  await yes(update(at(host), first("host"))); await yes(update(at(guest), first("guest")));
+  await given(riding); await no(update(at(host), met("host")));
+  await given({ ...agreed, people: { host: person("host", { trip: "ARRIVED" }), guest: person("guest", { trip: "ARRIVED" }) } });
+  await no(update(at(guest), met("guest"))); await yes(update(at(host), met("host"))); await no(update(at(host), met("host")));
+});
+
+test("only the owner reads the totals, and nobody can become the owner", async () => {
+  await yes(update(at(host), first("host")));
+  for (const db of [host, thief, nobody]) { await no(get(at(db, "counts"))); await no(get(at(db, "months"))); await no(get(at(db, "seen"))); await no(get(at(db, "owners"))); }
+  await no(set(at(thief, "owners/thief"), true)); await no(get(at(thief, "seen/host")));
+  await env.withSecurityRulesDisabled(c => set(at(c.database(), "owners/boss"), true));
+  const boss = env.authenticatedContext("boss").database();
+  await yes(get(at(boss, "counts"))); await yes(get(at(boss, "months"))); await no(get(at(boss, "seen"))); await no(get(at(boss, "meetups")));
+  await yes(remove(at(host, "seen/host")));
 });
