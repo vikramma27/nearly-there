@@ -19,7 +19,8 @@ ok("a friend's name with signs that turn the text around is shown as plain Kavin
 wait("my position", lambda: f.live(me))
 p.sh(f"pm revoke {APP} {FINE}; pm revoke {APP} {COARSE}")
 _, took = wait("my position removed", lambda: not f.live(me), 120)
-assert not any("Sharing your position" in t for t in p.notices()), p.notices()
+# The position goes first, the notification a moment after it.
+wait("the notification gone", lambda: not any("Sharing your position" in t for t in p.notices()), 10)
 p.open()
 p.see(re.compile("^(Sharing is off|No access to your location)"), 40)
 p.picture("1-taken-away")
