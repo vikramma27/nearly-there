@@ -4,7 +4,9 @@ An Android app that helps two people in Tamil Nadu agree on a fair place to meet
 
 "Nearly there" is what everyone texts before they have left home. This app shows the truth, kindly.
 
-**Status:** version 1.1 is out, for phones and for Galaxy Watch, with its own 3D directions (on trial: road signs come first): [vikramma27.github.io/nearly-there-app](https://vikramma27.github.io/nearly-there-app/). Progress: [docs/TRACKER.md](docs/TRACKER.md)
+**📊 [Open the numbers](https://nearly-there-app.web.app/numbers)**: downloads, people, active people and meetups. Only the owner's Google account can see them. [How they are counted](docs/MAINTENANCE.md#the-numbers)
+
+**Status:** version 1.2 is out, for phones and for Galaxy Watch, with its own 3D directions (on trial: road signs come first): [vikramma27.github.io/nearly-there-app](https://vikramma27.github.io/nearly-there-app/). Progress: [docs/TRACKER.md](docs/TRACKER.md)
 
 - What it must do: [docs/PRD.md](docs/PRD.md)
 - How it is designed: [docs/PROPOSAL.md](docs/PROPOSAL.md)
