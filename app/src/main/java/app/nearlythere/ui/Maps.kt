@@ -68,6 +68,10 @@ internal fun badge(c: Context, p: Pin): Bitmap {
     return b
 }
 
+private val faces = java.util.concurrent.ConcurrentHashMap<Boolean, android.graphics.Typeface>()
+/** Made once and kept. With a new one for every name, Android measures and draws every letter from scratch, and a map with many names held up the app for seconds. */
+private fun face(c: Context, strong: Boolean) = faces.getOrPut(strong) { Paint().apply { typeface = c.resources.getFont(ANEK); fontVariationSettings = if (strong) "'wght' 700" else "'wght' 550" }.typeface }
+
 /**
  * A name on a map. The phone draws it itself, in the letters of the app, and the map gets it as a picture. So Tamil letters join as they should, names need no network,
  * and they look the same on every phone. What comes before the bar says what the name belongs to.
@@ -76,7 +80,7 @@ internal fun badge(c: Context, p: Pin): Bitmap {
 internal fun label(c: Context, id: String): Bitmap {
     val d = c.resources.displayMetrics.density; val look = id[0]; val text = id.drop(2).trim()
     val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = c.resources.getFont(ANEK); fontVariationSettings = if (look == 'T') "'wght' 700" else "'wght' 550"; textAlign = Paint.Align.CENTER; strokeJoin = Paint.Join.ROUND
+        typeface = face(c, look == 'T'); textAlign = Paint.Align.CENTER; strokeJoin = Paint.Join.ROUND
         textSize = d * when (look) { 'T' -> 16f; 'P', 'B' -> 13f; else -> 12f }
     }
     // Streets are one line. Parts of the city may have a few.

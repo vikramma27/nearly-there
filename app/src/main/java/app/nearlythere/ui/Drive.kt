@@ -172,10 +172,10 @@ private fun Times(x: Guide.State.On, friend: Triple<String, Eta?, Mode>?) {
 
 private class Seen { var map: MapLibreMap? = null; var at = 0f; var scene: Picture? = null; var aim: Aim? = null; var turned = 1f; var whole = true; var began = 0L; var asked = 0L; var put = false; var idle = false; var shown: CameraPosition? = null; var looked = 0L; var drawn = false; var still = true; var ghost = 0f
     // What the map tells by itself. To ask it (queryRenderedFeatures) makes the whole app wait for its drawing thread, on a slow phone for seconds.
-    val sent = HashSet<String>(); val fed = HashSet<String>(); var frames = 0; var full = 0; var rest = false
-    fun again(t: Long) { drawn = false; looked = t; frames = 0; full = 0; rest = false }
-    /** The way has reached the map, and since then, or since the view changed, it has finished two whole pictures or come to rest. With a slow network some streets are still missing after two seconds; the way does not need them. */
-    fun shows(t: Long) = "far" in fed && "way" in fed && (full >= 2 || rest || frames >= 10 && t - looked > 2_000_000_000L)
+    val sent = HashSet<String>(); val fed = HashSet<String>(); var frames = 0; var rest = false
+    fun again(t: Long) { drawn = false; looked = t; frames = 0; rest = false }
+    /** The way has reached the map, and since then, or since the view changed, it has drawn two pictures (the first may have been under way before) or come to rest. Streets may still be missing then; the way does not need them. */
+    fun shows(t: Long) = "far" in fed && "way" in fed && (rest || frames >= 2 && t - looked > 500_000_000L)
 }
 
 @Composable
@@ -186,7 +186,7 @@ private fun City3D(on: Guide.State.On?, first: Spot?, whole: Boolean, head: Int,
         MapView(c, MapLibreMapOptions.createFromAttributes(c).textureMode(true).foregroundLoadColor(0xFF17153B.toInt()).camera(CameraPosition.Builder().target(first?.let { LatLng(it.lat, it.lon) }).zoom(13.5).build()).compassEnabled(false).rotateGesturesEnabled(false).tiltGesturesEnabled(false).scrollGesturesEnabled(false).zoomGesturesEnabled(false).doubleTapGesturesEnabled(false).quickZoomGesturesEnabled(false)).apply {
             onCreate(null)
             names(c) { seen.map }; addOnDidBecomeIdleListener { seen.rest = true; if (seen.put) seen.idle = true }
-            addOnDidFinishRenderingFrameListener(MapView.OnDidFinishRenderingFrameListener { fully, _, _ -> seen.frames++; if (fully) seen.full++ })
+            addOnDidFinishRenderingFrameListener(MapView.OnDidFinishRenderingFrameListener { _, _, _ -> seen.frames++ })
             addOnSourceChangedListener { id -> if ((id == "far" || id == "way") && id in seen.sent && seen.fed.add(id)) seen.again(System.nanoTime()) }
             getMapAsync { m ->
                 seen.map = m; m.setMaxZoomPreference(20.0); m.setMaxPitchPreference(60.0)

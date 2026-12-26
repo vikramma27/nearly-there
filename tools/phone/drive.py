@@ -358,7 +358,9 @@ check("no crash on phone and watch", whole_and_well)
 
 def awake():
     # Android says "isn't responding" after 5 seconds. Once the app waited that long for the map.
-    longest = max([int(m.group(1)) / 60 for l in p.logs("Choreographer") if (m := re.search(r"Skipped (\d+) frames", l))], default=0)
+    # Only our own app counts: the test phone's other programs stand still for longer now and then.
+    ours = "--pid=" + p.sh(f"pidof {APP}").split()[0]
+    longest = max([int(n) / 60 for n in re.findall(r"Skipped (\d+) frames", p.adb("logcat", "-d", ours, "-s", "Choreographer:I"))], default=0)
     print(f"    the phone app stood still for {longest:.1f} s at most", flush=True)
     assert longest < 4 and not p.has(re.compile("isn.t responding")), longest
 
