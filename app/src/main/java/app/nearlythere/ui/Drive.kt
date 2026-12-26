@@ -170,7 +170,13 @@ private fun Times(x: Guide.State.On, friend: Triple<String, Eta?, Mode>?) {
 
 // --- the city ---
 
-private class Seen { var map: MapLibreMap? = null; var at = 0f; var scene: Picture? = null; var aim: Aim? = null; var turned = 1f; var whole = true; var began = 0L; var asked = 0L; var put = false; var idle = false; var shown: CameraPosition? = null; var looked = 0L; var drawn = false; var still = true; var ghost = 0f }
+private class Seen { var map: MapLibreMap? = null; var at = 0f; var scene: Picture? = null; var aim: Aim? = null; var turned = 1f; var whole = true; var began = 0L; var asked = 0L; var put = false; var idle = false; var shown: CameraPosition? = null; var looked = 0L; var drawn = false; var still = true; var ghost = 0f
+    // What the map tells by itself. To ask it (queryRenderedFeatures) makes the whole app wait for its drawing thread, on a slow phone for seconds.
+    val sent = HashSet<String>(); val fed = HashSet<String>(); var frames = 0; var full = 0; var rest = false
+    fun again(t: Long) { drawn = false; looked = t; frames = 0; full = 0; rest = false }
+    /** The way has reached the map, and since then, or since the view changed, it has finished two whole pictures or come to rest. With a slow network some streets are still missing after two seconds; the way does not need them. */
+    fun shows(t: Long) = "far" in fed && "way" in fed && (full >= 2 || rest || frames >= 10 && t - looked > 2_000_000_000L)
+}
 
 @Composable
 private fun City3D(on: Guide.State.On?, first: Spot?, whole: Boolean, head: Int, foot: Int, modifier: Modifier) {
@@ -179,7 +185,9 @@ private fun City3D(on: Guide.State.On?, first: Spot?, whole: Boolean, head: Int,
         MapLibre.getInstance(c)
         MapView(c, MapLibreMapOptions.createFromAttributes(c).textureMode(true).foregroundLoadColor(0xFF17153B.toInt()).camera(CameraPosition.Builder().target(first?.let { LatLng(it.lat, it.lon) }).zoom(13.5).build()).compassEnabled(false).rotateGesturesEnabled(false).tiltGesturesEnabled(false).scrollGesturesEnabled(false).zoomGesturesEnabled(false).doubleTapGesturesEnabled(false).quickZoomGesturesEnabled(false)).apply {
             onCreate(null)
-            names(c) { seen.map }; addOnDidBecomeIdleListener { if (seen.put) seen.idle = true }
+            names(c) { seen.map }; addOnDidBecomeIdleListener { seen.rest = true; if (seen.put) seen.idle = true }
+            addOnDidFinishRenderingFrameListener(MapView.OnDidFinishRenderingFrameListener { fully, _, _ -> seen.frames++; if (fully) seen.full++ })
+            addOnSourceChangedListener { id -> if ((id == "far" || id == "way") && id in seen.sent && seen.fed.add(id)) seen.again(System.nanoTime()) }
             getMapAsync { m ->
                 seen.map = m; m.setMaxZoomPreference(20.0); m.setMaxPitchPreference(60.0)
                 m.setStyle(style(c, "drive.json")) { st -> st.addImage("place", badge(c, Pin(Spot(0.0, 0.0), Pin.Kind.PLACE))); ready = true }
@@ -201,7 +209,7 @@ private fun City3D(on: Guide.State.On?, first: Spot?, whole: Boolean, head: Int,
     LaunchedEffect(foot, ready) { val e = with(c.resources.displayMetrics) { (10 * density).toInt() }; seen.map?.uiSettings?.apply { setLogoMargins(e, 0, 0, foot + e); setAttributionMargins(e + (92 * c.resources.displayMetrics.density).toInt(), 0, 0, foot + e) } }
 
     val scene = on?.scene
-    fun put(id: String, json: String) { seen.map?.style?.getSourceAs<GeoJsonSource>(id)?.setGeoJson(json) }
+    fun put(id: String, json: String) { seen.sent += id; seen.map?.style?.getSourceAs<GeoJsonSource>(id)?.setGeoJson(json) }
     // The way and its end: once for every new way.
     LaunchedEffect(scene, ready) {
         if (scene == null || !ready) return@LaunchedEffect
@@ -247,7 +255,7 @@ private fun City3D(on: Guide.State.On?, first: Spot?, whole: Boolean, head: Int,
             if (seen.asked == 0L && m != null) seen.asked = t
             if (seen.began == 0L && (seen.idle || seen.asked != 0L && t - seen.asked > 2_200_000_000L || t - start > 6_000_000_000L)) seen.began = t
             val wantWhole = all || opening && (seen.began == 0L || t - seen.began < 1_300_000_000L); if (!wantWhole) opening = false
-            if (wantWhole != seen.whole) { seen.whole = wantWhole; seen.turned = 1 - seen.turned; seen.drawn = false; seen.looked = t }
+            if (wantWhole != seen.whole) { seen.whole = wantWhole; seen.turned = 1 - seen.turned; seen.again(t) }
             seen.turned = if (!moving) 1f else (seen.turned + dt / if (wantWhole) 1.6f else 2.8f).coerceAtMost(1f)
             val a = if (seen.aim == null && wantWhole) above() else if (seen.turned >= 1f) (if (wantWhole) above() else behind) else if (wantWhole) Camera.between(behind, above(), seen.turned) else Camera.between(above(), behind, seen.turned)
             seen.aim = a
@@ -270,18 +278,11 @@ private fun City3D(on: Guide.State.On?, first: Spot?, whole: Boolean, head: Int,
             me.value = Me3D(here, turn(a.bearing, p.heading), a.tilt, t)
             // Until the map has drawn the way, the app draws it itself with the same camera. Nobody on a two-wheeler ever looks at an empty night.
             // During a flight of the camera a piece of the way near the person is enough; once it holds still, all of it has to be there.
-            val still = seen.turned >= 1f; if (still != seen.still) { seen.still = still; seen.drawn = false; seen.looked = t }
-            if (!seen.drawn && t - seen.looked > 300_000_000L) {
-                seen.looked = t; val q = 26 * d
-                fun has(o: Offset, vararg layer: String) = m != null && m.queryRenderedFeatures(android.graphics.RectF(o.x - q, o.y - q, o.x + q, o.y + q), *layer).isNotEmpty()
-                fun there(at: Float, vararg layer: String): Boolean { val z = r.at(at); return has(seenAt(z.x, z.y, z.z), *layer) }
-                seen.drawn = seen.put && when {
-                    !still -> has(here, "far", "way", "way-below", "glow")
-                    wantWhole && a.zoom < 15.2f -> has(here, "far") && there((seen.at + r.long) / 2, "far") && there(r.long, "far")
-                    else -> has(here, "way", "way-below", "glow")
-                }
+            val still = seen.turned >= 1f; if (still != seen.still) { seen.still = still; seen.again(t) }
+            if (!seen.drawn) {
+                seen.drawn = seen.shows(t)
                 if (seen.drawn) android.util.Log.i("NearlyThere", "the map shows the way ${if (!still) "in flight" else if (wantWhole) "from above" else "from behind"}, ${(t - start) / 1_000_000} ms after the start")
-                else if (seen.ghost == 0f) seen.ghost = .001f
+                else if (seen.ghost == 0f && t - seen.looked > 300_000_000L) seen.ghost = .001f
             }
             if (seen.ghost > 0f) seen.ghost = (seen.ghost + (if (seen.drawn) -dt else dt) / .3f).coerceIn(0f, 1f)
             sketch.value = if (seen.ghost <= 0f) null else {
