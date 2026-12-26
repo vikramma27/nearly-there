@@ -61,6 +61,9 @@ import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.tile.TileOperation
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.sources.GeoJsonSource
 
 /**
@@ -175,11 +178,11 @@ private class Seen { var map: MapLibreMap? = null; var at = 0f; var scene: Pictu
     // What the map tells by itself. To ask it (queryRenderedFeatures) makes the whole app wait for its drawing thread, on a slow phone for seconds.
     val sent = HashSet<String>(); val fed = HashSet<String>(); private val open = HashMap<String, HashSet<String>>(); private val laid = HashSet<String>(); private val ok = HashSet<String>(); private var frames = 0
     fun again(t: Long) { drawn = false; looked = t; frames = 0; ok.clear() }
-    /** The new line has reached the map. What it has prepared before was empty. */
-    fun arrived(id: String) { if (id in sent && fed.add(id)) { laid -= id; again(System.nanoTime()) } }
+    /** The line has reached the map. Only now its layers are switched on: else the map prepares an empty line first, and says that it is ready. */
+    fun arrived(id: String) { if (id in sent && fed.add(id)) { map?.style?.layers?.forEach { if (it is LineLayer && it.sourceId == id) it.setProperties(PropertyFactory.visibility(Property.VISIBLE)) }; again(System.nanoTime()) } }
     fun tile(op: TileOperation, id: String, key: String) { val o = open.getOrPut(id) { HashSet() }; if (op == TileOperation.StartParse) o += key else if (op == TileOperation.EndParse || op == TileOperation.Error || op == TileOperation.Cancelled) { o -= key; if (op == TileOperation.EndParse) laid += id } }
-    /** A picture is finished. The first one after a change may have been under way before it. A line is on the picture when no part of it was still being prepared. */
-    fun picture() { frames++; if (frames >= 2) for (id in WAYS) if (id in fed && id in laid && open[id].isNullOrEmpty()) ok += id }
+    /** A picture is finished. The first ones after a change may have been under way before it. A line is on the picture when no part of it was still being prepared. */
+    fun picture() { frames++; if (frames >= 3) for (id in WAYS) if (id in fed && id in laid && open[id].isNullOrEmpty()) ok += id }
     /** From far above the map draws the thin line, near the ground the road itself. */
     fun shows(zoom: Float) = (if (zoom < 15.2f) "far" else "way") in ok
     companion object { val WAYS = setOf("far", "way") }
