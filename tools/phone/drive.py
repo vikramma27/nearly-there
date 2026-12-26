@@ -397,6 +397,7 @@ def awake():
 check("the app never stands still for long", awake)
 for x, name in ((p, "phone"), (w, "watch")):
     print("   ", name, [l.strip() for l in x.sh("dumpsys gfxinfo app.nearlythere").splitlines() if re.search("Total frames|Janky frames:|percentile", l)][:7])
+print("\n".join("LOG " + l[:1100] for l in p.adb("logcat", "-d", "-s", "NearlyThere:I").splitlines()), flush=True)
 for x in meet.friends:
     x.bye()
 if bad:

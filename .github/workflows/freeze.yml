@@ -1,0 +1,73 @@
+name: Freeze
+on: { push: { branches: [freeze] } }
+permissions: { contents: read }
+concurrency: { group: freeze, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { task: [assembleTrial] } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v5
+        with: { gradle-version: "9.9.2" }
+      - name: ${{ matrix.task }}
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          GOOGLE_WEB_CLIENT: ${{ secrets.GOOGLE_WEB_CLIENT }}
+        run: |
+          export KEYSTORE_FILE="$RUNNER_TEMP/key.jks"; echo "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_FILE"
+          gradle --console=plain --continue :app:${{ matrix.task }} :watch:${{ matrix.task }}
+          rm -f "$KEYSTORE_FILE"; T=${{ matrix.task == 'assembleRelease' && 'release' || 'trial' }}; mkdir -p out/$T; cp {app,watch}/build/outputs/apk/$T/*-$T.apk out/$T/
+      - if: matrix.task == 'assembleRelease'
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          # Phone and watch hear each other only when both carry this signature.
+          for a in $APK watch/build/outputs/apk/release/watch-release.apk; do "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs $a | tee /dev/stderr | grep -qi 58db3a3139d35e9c4d0c4fb2e6aaf96f26582854ab6dac3bd025cb78997e35bb; done
+          for f in roads-all.ntr roads-main.ntr guide.ntr venues.json city.json drive.json; do test "$(unzip -p $APK assets/$f | sha256sum)" = "$(sha256sum < app/src/main/assets/$f)" || { echo "::error::$f is missing or changed in the app"; exit 1; }; done
+          echo "App size: $(du -h $APK | cut -f1), watch: $(du -h watch/build/outputs/apk/release/watch-release.apk | cut -f1)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: matrix.task == 'assembleRelease'
+        uses: actions/upload-artifact@v4
+        with: { name: apk, path: out/release, retention-days: 14 }
+      - if: matrix.task == 'assembleTrial'
+        uses: actions/upload-artifact@v4
+        with: { name: trial, path: out/trial, retention-days: 3 }
+
+  drive:
+    name: phone and watch, a drive
+    needs: build
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6, 7, 8] } }
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: trial, path: apk }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          which ffmpeg || (sudo apt-get update -q && sudo apt-get install -qy ffmpeg)
+      - name: Stand-in database and sign-in on this computer
+        run: |
+          cd firebase && npx --yes firebase-tools@15 emulators:start --only auth,database --project nearly-there-app > ../stand-in.log 2>&1 &
+          for i in $(seq 1 60); do curl -s http://127.0.0.1:9000/.json > /dev/null && curl -s http://127.0.0.1:9099/ > /dev/null && break; sleep 2; done; tail -5 stand-in.log
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          cores: 3
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash tools/phone/wrist.sh
+        env: { TRIAL: "1" }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "freeze-${{ matrix.n }}", path: pictures, retention-days: 7, if-no-files-found: ignore }

@@ -24,4 +24,14 @@ class NearlyThere : Application() {
     val invited = MutableStateFlow<String?>(null)
     /** While the app is on the screen it says things there, else in a notification. */
     var visible = false
+
+    override fun onCreate() { super.onCreate(); still() }
+    private fun still() = kotlin.concurrent.thread(isDaemon = true) {
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        while (true) {
+            val alive = java.util.concurrent.CountDownLatch(1); val t = System.nanoTime(); h.postAtFrontOfQueue { alive.countDown() }
+            while (!alive.await(700, java.util.concurrent.TimeUnit.MILLISECONDS)) android.util.Log.i("NearlyThere", "STILL ${(System.nanoTime() - t) / 1_000_000} ms: " + android.os.Looper.getMainLooper().thread.stackTrace.take(14).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" })
+            Thread.sleep(150)
+        }
+    }
 }
