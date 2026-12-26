@@ -59,6 +59,7 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
+import org.maplibre.android.tile.TileOperation
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
 
@@ -172,10 +173,16 @@ private fun Times(x: Guide.State.On, friend: Triple<String, Eta?, Mode>?) {
 
 private class Seen { var map: MapLibreMap? = null; var at = 0f; var scene: Picture? = null; var aim: Aim? = null; var turned = 1f; var whole = true; var began = 0L; var asked = 0L; var put = false; var idle = false; var shown: CameraPosition? = null; var looked = 0L; var drawn = false; var still = true; var ghost = 0f
     // What the map tells by itself. To ask it (queryRenderedFeatures) makes the whole app wait for its drawing thread, on a slow phone for seconds.
-    val sent = HashSet<String>(); val fed = HashSet<String>(); var frames = 0; var rest = false
-    fun again(t: Long) { drawn = false; looked = t; frames = 0; rest = false }
-    /** The way has reached the map, and since then, or since the view changed, it has drawn two pictures (the first may have been under way before) or come to rest. Streets may still be missing then; the way does not need them. */
-    fun shows(t: Long) = "far" in fed && "way" in fed && (rest || frames >= 2 && t - looked > 500_000_000L)
+    val sent = HashSet<String>(); val fed = HashSet<String>(); private val open = HashMap<String, HashSet<String>>(); private val laid = HashSet<String>(); private val ok = HashSet<String>(); private var frames = 0
+    fun again(t: Long) { drawn = false; looked = t; frames = 0; ok.clear() }
+    /** The new line has reached the map. What it has prepared before was empty. */
+    fun arrived(id: String) { if (id in sent && fed.add(id)) { laid -= id; again(System.nanoTime()) } }
+    fun tile(op: TileOperation, id: String, key: String) { val o = open.getOrPut(id) { HashSet() }; if (op == TileOperation.StartParse) o += key else if (op == TileOperation.EndParse || op == TileOperation.Error || op == TileOperation.Cancelled) { o -= key; if (op == TileOperation.EndParse) laid += id } }
+    /** A picture is finished. The first one after a change may have been under way before it. A line is on the picture when no part of it was still being prepared. */
+    fun picture() { frames++; if (frames >= 2) for (id in WAYS) if (id in fed && id in laid && open[id].isNullOrEmpty()) ok += id }
+    /** From far above the map draws the thin line, near the ground the road itself. */
+    fun shows(zoom: Float) = (if (zoom < 15.2f) "far" else "way") in ok
+    companion object { val WAYS = setOf("far", "way") }
 }
 
 @Composable
@@ -185,9 +192,10 @@ private fun City3D(on: Guide.State.On?, first: Spot?, whole: Boolean, head: Int,
         MapLibre.getInstance(c)
         MapView(c, MapLibreMapOptions.createFromAttributes(c).textureMode(true).foregroundLoadColor(0xFF17153B.toInt()).camera(CameraPosition.Builder().target(first?.let { LatLng(it.lat, it.lon) }).zoom(13.5).build()).compassEnabled(false).rotateGesturesEnabled(false).tiltGesturesEnabled(false).scrollGesturesEnabled(false).zoomGesturesEnabled(false).doubleTapGesturesEnabled(false).quickZoomGesturesEnabled(false)).apply {
             onCreate(null)
-            names(c) { seen.map }; addOnDidBecomeIdleListener { seen.rest = true; if (seen.put) seen.idle = true }
-            addOnDidFinishRenderingFrameListener(MapView.OnDidFinishRenderingFrameListener { _, _, _ -> seen.frames++ })
-            addOnSourceChangedListener { id -> if ((id == "far" || id == "way") && id in seen.sent && seen.fed.add(id)) seen.again(System.nanoTime()) }
+            names(c) { seen.map }; addOnDidBecomeIdleListener { if (seen.put) seen.idle = true }
+            addOnDidFinishRenderingFrameListener(MapView.OnDidFinishRenderingFrameListener { _, _, _ -> seen.picture() })
+            addOnSourceChangedListener { id -> if (id in Seen.WAYS) seen.arrived(id) }
+            addOnTileActionListener { op, x, y, z, wrap, over, id -> if (id in Seen.WAYS) seen.tile(op, id, "$z/$x/$y/$wrap/$over") }
             getMapAsync { m ->
                 seen.map = m; m.setMaxZoomPreference(20.0); m.setMaxPitchPreference(60.0)
                 m.setStyle(style(c, "drive.json")) { st -> st.addImage("place", badge(c, Pin(Spot(0.0, 0.0), Pin.Kind.PLACE))); ready = true }
@@ -280,7 +288,7 @@ private fun City3D(on: Guide.State.On?, first: Spot?, whole: Boolean, head: Int,
             // During a flight of the camera a piece of the way near the person is enough; once it holds still, all of it has to be there.
             val still = seen.turned >= 1f; if (still != seen.still) { seen.still = still; seen.again(t) }
             if (!seen.drawn) {
-                seen.drawn = seen.shows(t)
+                seen.drawn = seen.shows(a.zoom)
                 if (seen.drawn) android.util.Log.i("NearlyThere", "the map shows the way ${if (!still) "in flight" else if (wantWhole) "from above" else "from behind"}, ${(t - start) / 1_000_000} ms after the start")
                 else if (seen.ghost == 0f && t - seen.looked > 300_000_000L) seen.ghost = .001f
             }

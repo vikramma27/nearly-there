@@ -4,7 +4,9 @@ usage: TRIAL=1 ANDROID_SERIAL=emulator-5554 python3 drive.py app-trial.apk pictu
 The phone follows the way that the app has found, at the speed of city traffic. The test version writes that way into its log.
 """
 import math
+import os
 import re
+import subprocess
 import sys
 import time
 
@@ -260,6 +262,27 @@ check("the voice says it", heard)
 check("the wrist feels it", lambda: wait("the buzz of the flyover", lambda: any(l == ("buzz UP" if fork[1] == "UP" else "buzz BELOW") for l in w.logs()), 5))
 
 
+def yellow(name, *more):
+    """How much of the way is really to be seen on the map, in every picture of a file. The app's own word is not enough: once it said so over an empty night."""
+    w_, h_ = 270, 320
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", f"{OUT}/{name}", "-vf", ",".join([*more, f"crop=iw:ih*0.56:0:ih*0.2,scale={w_}:{h_}"]), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+    n = w_ * h_ * 3
+    return [sum(raw[i] > 200 and 140 < raw[i + 1] < 232 and raw[i + 2] < 125 for i in range(k, k + n, 3)) for k in range(0, len(raw) - n + 1, n)]
+
+
+def opening():
+    """The meetup shows the way, then it is looked for, and from its first appearance on it must stay."""
+    if not os.path.exists(f"{OUT}/p1-begin.mp4"):
+        return print("    no film to look at", flush=True)
+    seen = [x > 30 for x in yellow("p1-begin.mp4", "fps=2")]
+    print("    the way in the film of the beginning:", "".join("#" if x else "." for x in seen), flush=True)
+    runs = "".join("#" if x else "." for x in seen).lstrip(".").replace("#", " # ").split()
+    assert sum(set(r) == {"."} for r in runs) <= 1, "the way disappeared"
+
+
+check("once the way is there, it stays on the screen", opening)
+
+
 def whole():
     shown = lambda how: sum(l.startswith("the map shows the way " + how) for l in p.logs())
     n = shown("from above")
@@ -278,6 +301,12 @@ def whole():
     p.picture("p4-at-once")
     wait("the way on the map again", lambda: shown("from behind") > n, 40)
     p.picture("p4-later")
+    for i in range(4):
+        time.sleep(1.5)
+        p.picture(f"p4-{i}")
+    there = {n: yellow(n + ".png")[0] for n in ("p3-at-once", "p3-whole", "p4-at-once", "p4-later", "p4-0", "p4-1", "p4-2", "p4-3")}
+    print("    the way on the screen:", there, flush=True)
+    assert min(there.values()) > 300, "an empty map"
     print("    ", [l for l in p.logs() if l.startswith("the map shows the way")], flush=True)
 
 
