@@ -44,5 +44,7 @@ with tempfile.TemporaryDirectory() as d:
     if "--publish" not in sys.argv:
         sys.exit("Only looked. Add --publish to publish it.")
     gh("release", "create", "v" + version, str(apk), str(watch), "-R", SITE, "--title", "Nearly There " + version, "--notes", f"`nearly-there.apk` is for phones with Android 8 or later, `nearly-there-watch.apk` for Galaxy Watch 4 or later and other watches with Wear OS 3.\n\nSHA-256:\n`{digest}` nearly-there.apk\n`{watch_digest}` nearly-there-watch.apk")
+    # The tests update from this copy, so that they do not count as downloads.
+    gh("release", "upload", "published", str(apk), "-R", CODE, "--clobber")
     (ROOT / "site/assets/release.json").write_text(json.dumps(info), encoding="utf-8")
     print("Published. Now commit and push site/assets/release.json in the folder site/.")

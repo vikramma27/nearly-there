@@ -62,7 +62,7 @@ fun Welcome(nt: NearlyThere, invited: Boolean) {
     Big(stringResource(R.string.go_on), onClick = ::go)
     Spacer(Modifier.height(8.dp))
     Quiet(stringResource(R.string.google_button), pic = R.drawable.i_person, enabled = !doing.busy) {
-        if (!adult) tried = true else doing { nt.cloud.google(a)?.let { g -> Names.tidy(name).ifEmpty { Names.tidy(g) }.takeIf { it.isNotEmpty() }?.let(nt.me::start) ?: run { tried = true } } }
+        if (!adult) tried = true else doing { nt.cloud.google(a)?.let { g -> nt.session.signedIn(); Names.tidy(name).ifEmpty { Names.tidy(g) }.takeIf { it.isNotEmpty() }?.let(nt.me::start) ?: run { tried = true } } }
     }
     Spacer(Modifier.height(16.dp))
     Text(stringResource(R.string.privacy_line), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

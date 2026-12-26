@@ -72,6 +72,7 @@ class Cloud(private val c: Context) {
 
     // --- who is this ---
 
+    val uid get() = auth.currentUser?.uid
     val isGoogle get() = auth.currentUser?.isAnonymous == false
 
     /** Signs in as a guest when nobody is signed in, or when the old guest account is gone: Firebase deletes guests that were away for 30 days. */

@@ -1,0 +1,20 @@
+@font-face{font-family:Anek;src:url(anek.woff2) format("woff2");font-weight:400 800;font-display:swap}
+:root{color-scheme:dark;--night:#17153B;--dusk:#26235A;--yellow:#FFC93C;--soft:#C9C6E8}
+*{box-sizing:border-box;min-width:0;margin:0}[hidden]{display:none!important}
+body{font:400 17px/1.5 Anek,system-ui,sans-serif;background:var(--night);color:#fff}
+header{display:flex;align-items:center;gap:10px;padding:14px 20px;font-size:20px}header button{margin-left:auto}
+main{max-width:860px;margin:auto;padding:12px 20px 64px}
+h1{font-size:clamp(32px,8vw,56px);line-height:1.08;font-weight:750}h2{font-size:24px}
+button{font:600 16px/1 Anek,sans-serif;color:#fff;background:none;border:0;min-height:48px;padding:0 14px;cursor:pointer}
+.big{background:var(--yellow);color:var(--night);border-radius:16px;padding:0 24px}.big:disabled{opacity:.5}
+:focus-visible{outline:3px solid #fff;outline-offset:3px;border-radius:8px}
+#gate{padding:12vh 0;display:grid;gap:20px;justify-items:start}#gate p{color:var(--soft);overflow-wrap:anywhere}
+#all{display:grid;gap:36px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:24px 20px}
+.tiles b{display:block;font-size:46px;line-height:1.1;font-weight:750}.tiles i{font-style:normal;display:block;font-weight:600}.tiles small{color:var(--soft);font-size:15px}
+figcaption{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;margin-bottom:10px}figcaption b{font-size:20px}figcaption span,#tip{color:var(--soft)}
+#chart svg{display:block;width:100%;height:auto;overflow:visible}#chart .hit{fill:transparent}#chart .bar{fill:var(--yellow)}#chart .on .bar{fill:#fff}
+#chart text{fill:var(--soft);font-size:13px}#chart line{stroke:#ffffff2b}#tip{min-height:1.5em}
+summary{cursor:pointer;min-height:44px;font-weight:600}details ul{padding-left:20px;color:var(--soft);display:grid;gap:8px}
+.wide{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:6px 10px;border-bottom:1px solid #ffffff22}th:first-child,td:first-child{text-align:left}
+.post{display:grid;gap:14px}textarea{font:inherit;color:#fff;background:var(--dusk);border:0;border-radius:14px;padding:14px;resize:vertical;width:100%}.row{display:flex;flex-wrap:wrap;gap:12px}

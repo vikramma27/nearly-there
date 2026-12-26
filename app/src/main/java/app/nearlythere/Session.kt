@@ -74,6 +74,10 @@ class Session(private val app: NearlyThere) {
      */
     private suspend fun <T> firm(work: suspend () -> T): T = scope.async { work() }.await()
     private val making = Mutex()
+    private val count = Count(cloud)
+
+    /** After signing in with Google outside a meetup: one short connection, only to count it. */
+    fun signedIn() { if (id == null) scope.launch { making.withLock { if (id == null) { try { val uid = cloud.person(); cloud.connect(); count.here(uid, true) } catch (e: Exception) { if (e is CancellationException) throw e }; if (id == null) tidy(wait = true) } } } }
 
     // --- begin ---
 
@@ -145,6 +149,7 @@ class Session(private val app: NearlyThere) {
             var uid: String
             while (true) try { uid = cloud.person(); break } catch (e: Exception) { if (e is CancellationException) throw e; delay(5_000) }
             cloud.online()
+            launch { count.here(uid, cloud.isGoogle) }
             launch { again { cloud.watch(".info/serverTimeOffset").collect { (it as? Number)?.let { o -> cloud.clock.set(o.toLong()) } } } }
             launch { friends(m) }
             var refused = 0
@@ -317,6 +322,7 @@ class Session(private val app: NearlyThere) {
         val o = open
         val name = (o?.friend ?: o?.let { x -> last?.people?.get(x.m.friendOf(x.me)) })?.name
         if (o != null) {
+            if (how == How.BOTH_HERE && o.host) count.met(o.m.id)
             wipe(o, if (o.m.closed == null && how != How.GONE) Why.ENDED else null)
             val v = o.m.venue ?: last?.venue
             if (v != null && how != How.CANCELLED) me.remember(Me.Past(v, name ?: "", cloud.clock.now()))
@@ -382,6 +388,7 @@ class Session(private val app: NearlyThere) {
         tidying?.cancel()
         cloud.connect()
         try { withTimeout(20_000) { clean(true) } } catch (e: TimeoutCancellationException) { throw Trouble(Trouble.Kind.OFFLINE) }
+        cloud.uid?.let { try { cloud.put("seen/$it" to null) } catch (e: Denied) { /* the account is already gone */ } }; count.forget()
         cloud.deleteAccount(a)
         cloud.offline()
         prefs.edit { clear() }

@@ -14,8 +14,8 @@ android {
         applicationId = "app.nearlythere"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.1.1"
+        versionCode = 4
+        versionName = "1.2.0"
         buildConfigField("String", "FIREBASE_API_KEY", "\"${secret("FIREBASE_API_KEY").ifEmpty { "missing" }}\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT", "\"${secret("GOOGLE_WEB_CLIENT").ifEmpty { "missing" }}\"")
         // Two kinds of phones, and the emulator that GitHub tests on.

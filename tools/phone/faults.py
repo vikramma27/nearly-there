@@ -6,7 +6,7 @@ import re
 import time
 
 from friend import AUTH, call, owner
-from meet import CENTRAL, friend, ok, p, together, wait
+from meet import CENTRAL, T_NAGAR, friend, ok, p, together, wait
 
 
 def share():
@@ -77,7 +77,31 @@ p.see("Starting point set")
 p.tap("Make the invite")
 p.see(re.compile(r"^[2-9A-Z]{4} [2-9A-Z]{4}$"), 60)
 p.picture("3-new-guest")
+code = p.see(re.compile(r"^[2-9A-Z]{4} [2-9A-Z]{4}$")).get("text").replace(" ", "")
 ok("the guest account was deleted by the clean-up: the app made a new one and carried on")
+
+# The anonymous totals. This phone's clock is two hours fast, but the day comes from the server.
+def total(k, day=None):
+    return sum(d.get(k, 0) for n, d in (owner("counts") or {}).items() if isinstance(d, dict) and (day is None or n == str(day)))
+before = total("met")
+f = friend("Kavin")
+f.join(code)
+f.start(T_NAGAR)
+me = f.other()
+p.see(re.compile("^Like "), 60)
+f.like({"id": "n5555555555", "n": "Test place", "lat": 13.0850, "lon": 80.2790})
+p.tap(re.compile("^Like Test place"))
+p.see("It's settled")
+share()
+p.tap("I'm here")
+p.see("You're here")
+f.arrive()
+p.see("You both made it", 30)
+wait("the meetup counted", lambda: total("met") == before + 1)
+today = (int(time.time()) + 19_800) // 86_400
+assert total("met", today) == before + 1 and total("people") == total("people", today), owner("counts")
+assert set(owner(f"seen/{me}")) == {"d", "m", "l"}, owner(f"seen/{me}")
+ok(f"a finished meetup is counted once, on the right day: {owner('counts')}")
 
 c = p.crash()
 print("\n".join("    log: " + l for l in p.logs()[-25:]))

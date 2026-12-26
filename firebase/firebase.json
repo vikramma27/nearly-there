@@ -11,6 +11,10 @@
       {
         "source": "/m/**",
         "destination": "/invite.html"
+      },
+      {
+        "source": "/numbers",
+        "destination": "/numbers.html"
       }
     ],
     "redirects": [
@@ -48,6 +52,33 @@
           {
             "key": "Cache-Control",
             "value": "public, max-age=604800"
+          }
+        ]
+      },
+      {
+        "source": "/numbers",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' blob:; script-src 'self' https://www.gstatic.com https://apis.google.com https://*.firebasedatabase.app; frame-src https://nearly-there-app.firebaseapp.com https://*.firebasedatabase.app; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.github.com https://*.firebasedatabase.app wss://*.firebasedatabase.app"
+          }
+        ]
+      },
+      {
+        "source": "/numbers.html",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' blob:; script-src 'self' https://www.gstatic.com https://apis.google.com https://*.firebasedatabase.app; frame-src https://nearly-there-app.firebaseapp.com https://*.firebasedatabase.app; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.github.com https://*.firebasedatabase.app wss://*.firebasedatabase.app"
+          }
+        ]
+      },
+      {
+        "source": "/a/@(numbers|config).*",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
           }
         ]
       }

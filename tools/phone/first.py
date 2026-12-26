@@ -2,7 +2,7 @@
 
 usage: python3 first.py app.apk picture_dir
 """
-import subprocess
+import os
 import sys
 import time
 
@@ -44,10 +44,10 @@ else:
 print("ok: Tamil")
 
 # Someone who has the published version gets this one. The name and all settings must still be there.
-OLD = "https://github.com/vikramma27/nearly-there-app/releases/latest/download/nearly-there.apk"
-if subprocess.run(["curl", "-sfL", "-m", "120", "-o", "old.apk", OLD]).returncode == 0:
+# It is a copy of our own: a download of the public one would count as a person.
+if os.path.exists("old/nearly-there.apk"):
     p.adb("uninstall", APP)
-    print("published version:", p.adb("install", "old.apk").strip())
+    print("published version:", p.adb("install", "old/nearly-there.apk").strip())
     old = p.sh(f"dumpsys package {APP} | grep -m1 versionName").strip()
     p.start_as("Meena")
     p.see("Hello, Meena")

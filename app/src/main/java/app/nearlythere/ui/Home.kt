@@ -155,7 +155,7 @@ fun Settings(nt: NearlyThere, back: () -> Unit, privacy: () -> Unit) {
         Head(stringResource(R.string.account))
         Group {
             if (google) Item(joined, R.drawable.i_verified, ink = Ink.green) else {
-                Item(stringResource(R.string.google_button), R.drawable.i_person, stringResource(R.string.google_why), onClick = if (!doing.busy && state is Session.State.None) ({ doing { if (nt.cloud.google(a) != null) { google = true; say(joined) } } }) else null)
+                Item(stringResource(R.string.google_button), R.drawable.i_person, stringResource(R.string.google_why), onClick = if (!doing.busy && state is Session.State.None) ({ doing { if (nt.cloud.google(a) != null) { google = true; nt.session.signedIn(); say(joined) } } }) else null)
                 if (state !is Session.State.None) Small(stringResource(R.string.google_later), Modifier.padding(start = 70.dp, end = 16.dp, bottom = 10.dp))
             }
         }

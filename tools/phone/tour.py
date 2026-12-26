@@ -8,6 +8,7 @@ import time
 
 import meet
 from meet import CENTRAL, OUT, T_NAGAR, friend, ok, p, wait
+from friend import owner
 from phone import APP
 
 LOOKS = {"1-tamil": (True, False, "1.0"), "2-night": (False, True, "1.0"), "3-tamil-night-large": (True, True, "1.3")}
@@ -45,6 +46,11 @@ p.tap("Use my location")
 p.answer(True, 6)
 p.see("Starting point set")
 looks("a-start")
+def total(k):
+    return sum(d.get(k, 0) for d in (owner("counts") or {}).values() if isinstance(d, dict))
+wait("this person counted", lambda: total("people") == 1 and total("new") == 1 and total("google") == 0)
+assert set(owner(f"seen/{me}")) == {"d", "m"}, "the marker holds more than a day and a month"
+ok("one person counted, once, and nothing about them is kept but the day and the month")
 p.see("Starting point set")
 ok("the chosen start is still there in every language and size")
 p.tap("Show fair places")

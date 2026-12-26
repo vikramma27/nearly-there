@@ -23,3 +23,6 @@ firebase/.firebase/
 
 # The finished videos are in the release videos-1 of nearly-there-app
 /promo/videos/
+
+# Made when the pages are published (docs/MAINTENANCE.md)
+/firebase/public/a/config.js
