@@ -161,7 +161,7 @@ class Phone:
             time.sleep(0.5)
             self.hide_keyboard()
             now = [n for n in self.nodes() if "EditText" in (n.get("class") or "")]
-            if not text or turn == 2 or len(now) <= field or plain(text) in plain(now[field].get("text")):
+            if not text or turn == 2 or len(now) <= field or plain(text) == plain(now[field].get("text")):
                 return
             # A slow test phone swallows or doubles a letter now and then. Wipe it and type again, as a person would.
             print("    typed", repr(text), "but it says", repr(now[field].get("text")))
