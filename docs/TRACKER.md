@@ -2,15 +2,19 @@
 
 Update this file whenever something changes. A box is ticked only when its test has passed, with a link to the run.
 
-**Now:** version 1.1.1 for phone and watch is published (26 December 2026): [download](https://github.com/vikramma27/nearly-there-app/releases/latest), [page](https://vikramma27.github.io/nearly-there-app/). Twenty [promotion videos](https://github.com/vikramma27/nearly-there-app/releases/tag/videos-1) are made, with [texts to post](../promo/README.md).
+**Now:** version 1.2.0 for phone and watch is published (26 December 2026): [download](https://github.com/vikramma27/nearly-there-app/releases/latest), [page](https://vikramma27.github.io/nearly-there-app/). Twenty [promotion videos](https://github.com/vikramma27/nearly-there-app/releases/tag/videos-1) are made, with [texts to post](../promo/README.md).
+**Being looked at:** once, a test phone said "Nearly There isn't responding" on the way from the directions back to the meetup (about 5 s, first attempt of the 1.2.0 run). Measured on the branch `freeze`.
+**The numbers (owner's wish, 26 December):** [x] people, sign-ins, active people and finished meetups are counted once and on the right day ([phones](https://github.com/vikramma27/nearly-there/actions/runs/51918404507), jobs *tour* and *faults*), [x] nobody else reads them ([rules](https://github.com/vikramma27/nearly-there/actions/runs/51918405030)), [ ] the owner has signed in on the [page](https://nearly-there-app.web.app/numbers) (*owner*).
 **Next:** the owner tries phone, watch and real flyovers (rows marked *owner*); then the code repository becomes private.
+
+**The run behind 1.2.0:** [phones](https://github.com/vikramma27/nearly-there/actions/runs/51918404507) (17 jobs on commit a9eda47; the film and the drive passed only when repeated, the reasons are a doubled letter of the test phone and the freeze above).
 
 **The run behind the ticks for 1.1:** [phones](https://github.com/vikramma27/nearly-there/actions/runs/51842006254) (17 jobs on commit 33959fc, the published files come from this run), [rules](https://github.com/vikramma27/nearly-there/actions/runs/51830678264), [live data](https://github.com/vikramma27/nearly-there-app/actions/runs/51824065660).
 
 **Runs behind the ticks for 1.0:** [phones](https://github.com/vikramma27/nearly-there/actions/runs/51799675976) (13 jobs on commit 7504695, the published file comes from this run), [engine](https://github.com/vikramma27/nearly-there/actions/runs/51795038311), [database rules](https://github.com/vikramma27/nearly-there/actions/workflows/rules.yml).
 In the tables: *phones* = tried on GitHub's Android phones, *engine* and *rules* = automatic tests of these parts, *owner* = needs a real phone.
 
-Firebase project: `nearly-there-app`, Realtime Database in Singapore, guest and Google sign-in on, guests deleted after 30 days, no analytics.
+Firebase project: `nearly-there-app`, Realtime Database in Singapore, guest and Google sign-in on, guests deleted after 30 days, no analytics service; the app adds to anonymous totals of its own.
 **Last updated:** 26 December 2026
 
 ## Gates (from the PRD)
@@ -32,7 +36,7 @@ Firebase project: `nearly-there-app`, Realtime Database in Singapore, guest and 
 - [x] 5 Live trip and alerts
 - [x] 6 Landing page and invite page (the page was made anew for 1.1 as a flight over the real Chennai in 3D: tried in a browser at five screen sizes, in both languages and without animations)
 - [ ] 7 Two real phones (deferred by the owner; tried on two of GitHub's phones instead)
-- [ ] 8 Release and handover (1.0.0, 1.1.0 and 1.1.1 are released; the handover ends when the code repository is private)
+- [ ] 8 Release and handover (1.0.0, 1.1.0, 1.1.1 and 1.2.0 are released; the handover ends when the code repository is private)
 
 ## Requirements
 

@@ -4,6 +4,8 @@ Newest first. "Owner" means the owner decided. "Proposed" needs the owner's appr
 
 | Date | Decision | By | Why |
 |---|---|---|---|
+| 26 Dec 2026 | The owner sees downloads, people, sign-ins, active people and finished meetups on a private page and may publish the totals | Owner | To know how it goes, and for promotion |
+| 26 Dec 2026 | The app counts itself, with anonymous totals in its own database. No analytics service, no stored key. The privacy notice says so | Agent | An analytics service would follow people; Firebase's list of accounts holds names and mostly test phones |
 | 26 Dec 2026 | A second clock starts the live data: a workflow that waits an hour without a machine, then starts itself and the data again. The data renews itself when it is about two hours old | Agent | GitHub's own timer did not start once in its first four and a half hours. The owner: live data "must never be compromised" |
 | 26 Dec 2026 | Twenty promotion videos: 12 with speech in 12 styles, 8 with sound effects only, no music in these. Everything is written in code; the speech comes from free voices on GitHub's machine | Owner; styles and jokes: Agent | "videos generated are to be fully written in code no additional tools"; "another set of no speech lines but should have only sfx around 8 videos" |
 | 26 Dec 2026 | Voices: Kokoro (Apache 2.0) for English, Piper's Google voice (MIT, data CC BY-SA 4.0) for Tamil. A speech recogniser checks every line, nobody has listened to them | Agent | Free, allowed for advertising when the source is named |

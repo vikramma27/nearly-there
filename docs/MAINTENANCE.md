@@ -59,3 +59,13 @@ One look a month at the Firebase console (Usage) is enough. Never add a payment 
 - **2027:** Google wants every app outside the Play Store to be registered by a verified developer, also in India at some point. The free way is "limited distribution" for up to 50 phones. Only the owner can do this, with their own Google account.
 - **Every August:** Android gets a new version. Raise `targetSdk`, run all tests on the new phone image, and read what changed for location and foreground services.
 - When the code repository goes private, GitHub gives a limited number of free minutes a month. One full test run uses about 75, with the drive of phone and watch. Run only what is needed then.
+
+## The numbers
+
+The owner's page is <https://nearly-there-app.web.app/numbers>: downloads, people, Google sign-ins, active people, finished meetups, and a text and a picture for posts. Whoever signs in there with another account sees nothing.
+
+- **How it counts:** from 1.2.0 on, the app adds one to totals in the database (`Count.kt`): `counts/<day>` and `months/<month>`. A marker `seen/<account>` holds the last day, month and meetup, so that nobody counts twice. The rules allow only "+1", and only the owner reads the totals. Downloads come from GitHub; `BEFORE` in `numbers.js` takes off what the tests downloaded before.
+- **Not counted:** GitHub's test phones, versions before 1.2.0, and people who only open the app. A guest who comes back after 30 days or installs the app again counts as new. Somebody who makes many guest accounts on purpose could push the totals up; nothing free prevents that completely.
+- **Another owner:** their account number, which the page shows them, goes under `owners/` in the database: `npx firebase-tools@15 database:set /owners/<number> -d true --project nearly-there-app`.
+- **Publishing the page:** `firebase/public/a/config.js` is not in git. It holds the public settings from `apps:sdkconfig` (`apiKey`, `authDomain`, `projectId`, `databaseURL`) as `window.CONFIG={…}`. Without it the page cannot sign anybody in. Then `deploy --only database,hosting` as in `SETUP.md`. If the PC is signed in with several accounts, add `--account`.
+- **The tests' copy of the app:** `release.py` also puts each new version into the release `published` of the code repository, because a download of the public one would count.

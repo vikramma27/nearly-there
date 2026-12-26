@@ -106,4 +106,4 @@ Each phase ends with its tests passing on GitHub Actions. Nothing is built or em
 
 - All the 18 December defaults stay: two people, guest or Google, English and Tamil, Android 8.0 or later.
 - Launch means the five cities have checked venues. The rest of Tamil Nadu works from OpenStreetMap, labelled "unverified".
-- No analytics or crash tracking service. A person can choose to share a log file.
+- No analytics or crash tracking service. Since 1.2.0 the app adds to anonymous totals in its own database (`MAINTENANCE.md`). A person can choose to share a log file.
